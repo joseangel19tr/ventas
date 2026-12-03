@@ -11,18 +11,18 @@
 
 
 ### 2. CRUD completo
-- **Crear:** igual que antes + método de pago (Efectivo / Transferencia / Tarjeta).
+- **Crear:**  método de pago (Efectivo / Transferencia / Tarjeta).
 - **Leer:** nueva pantalla Historial con buscador y filtros por estado y pago.
-- **Actualizar:** corregir TODO: cliente, manga, estilo, talla, cantidad, precio y pago. Antes solo cantidad y precio.
+- **Actualizar:**  cliente, manga, estilo, talla, cantidad, precio y pago. Antes solo cantidad y precio.
 - **Eliminar:** no se borra. Se anula con motivo (error de cobro, error de producto, devolución, duplicada). Queda en historial como ANULADA y no suma a caja ni a BI, pero queda trazabilidad. Se puede restaurar.
 
 Extra: al registrar sale un aviso 5 segundos con Deshacer.
 
 ### 3. Offline real en iPhone
 - IndexedDB como base principal + localStorage como copia. En iPhone, localStorage solo se puede purgar; IndexedDB aguanta más.
-- Al abrir, migra automáticamente los datos de la v1 (`ventasPlayerasV3`).
+- Al abrir, migra automáticamente los datos (`ventasPlayerasV3`).
 - Banner: "Sin internet — guardando en el teléfono" cuando no hay red.
-- Service Worker v2 con rutas relativas `./`, cachea index, css, js, manifest e icon. Funciona en Netlify en subcarpeta o dominio propio. Limpia caché viejo al activar.
+- Service Worker v2 con rutas relativas `./`, cachea index, css, js, manifest e iconn Limpia caché viejo al activar
 - Manifest corregido: iconos 192 y 512, scope `./`, start_url `./index.html`.
 
 ### 4. Método de pago y caja
@@ -36,9 +36,8 @@ Extra: al registrar sale un aviso 5 segundos con Deshacer.
 -Se agrego metricas de promedio además de una base de costos del negocio sacando el promedio 
 
 ### 6. UX para el vendedor
-- Venta rápida: 3 presets arriba (Corta Lisa 38 $150, etc.). Los precios se pueden editar en el código, en `aplicarPreset`.
+- Venta rápida: 3 presets arriba (Corta Lisa 38 $150, etc.).
 - El producto queda seleccionado para la siguiente venta. Solo se limpia cliente y cantidad.
-- Botones mínimo 56px, botón verde fijo y grande, 4 pestañas abajo: Vender, Caja, Historial, Analítica.
 
 ## Cómo usar el .txt para BI
 1. Al final del día, toca `Cerrar día y exportar`.

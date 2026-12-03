@@ -36,7 +36,7 @@
           <button class="btn-preset" onclick="aplicarPreset('Corta','Lisa','38',110)">Corta Unitalla $110</button>
           <button class="btn-preset" onclick="aplicarPreset('Corta','Lisa','36',120)">Manga Larga Unitalla · $120</button>
           <button class="btn-preset" onclick="aplicarPreset('Corta','Combinada','XL',125)">XL manga corta 125</button>
-          <button class="btn-preset" onclick="aplicarPreset('Corta','Combinada','XG',140)">XG manga corta 140</button>
+          <button class="btn-preset" onclick="aplicarPreset('Corta','Combinada','XG',140)">XG manga corta 125</button>
         </div>
         <p class="ayuda">Toca un boton y solo ajusta cantidad y cobro. Los precios se pueden cambiar.</p>
       </div>
@@ -347,6 +347,7 @@
         <div class="grupo-botones" id="grupo-pago-edicion">
           <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Efectivo',event)">Efectivo</button>
           <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Transferencia',event)">Transferencia</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Tarjeta',event)">Tarjeta</button>
         </div>
       </div>
       <button class="btn-vender" style="margin-bottom: 10px;" onclick="guardarCorreccion()">Guardar cambios</button>
@@ -359,7 +360,7 @@
     <div class="tarjeta-flotante">
       <h2 style="margin-bottom: 10px; color: var(--rojo);">Anular venta</h2>
       <p id="texto-anular-info" style="color: var(--gris); margin-bottom: 15px;"></p>
-      <p style="margin-bottom: 15px; font-size: 0.95rem;">No se borra. Queda guardada como anulada</p>
+      <p style="margin-bottom: 15px; font-size: 0.95rem;">No se borra. Queda guardada como anulada para que el corte y el BI cuadren.</p>
       <div class="seccion">
         <label>Motivo:</label>
         <select id="input-motivo-anular" class="select-filtro ancho">

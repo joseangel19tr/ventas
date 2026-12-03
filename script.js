@@ -967,5 +967,4 @@ function cambiarPantalla(pantalla) {
   if (pantalla === 'historial') mostrarHistorial();
 }
 
-// Inicio
 cargarDatosIniciales();
