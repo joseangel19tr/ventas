@@ -1,5 +1,4 @@
-
-const CACHE_NAME = 'jyj-pos-v3';
+const CACHE_NAME = 'jyj-pos-v4';
 const urlsToCache = [
   './',
   './index.html',
@@ -32,14 +31,12 @@ self.addEventListener('fetch', event => {
       .then(response => {
         if (response) return response;
         return fetch(event.request).then(networkResponse => {
-          // Guardar en caché solo respuestas válidas del mismo origen
           if (networkResponse && networkResponse.ok && new URL(event.request.url).origin === self.location.origin) {
             const copy = networkResponse.clone();
             caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
           }
           return networkResponse;
         }).catch(() => {
-          // Sin red y sin caché: devolver index para navegación
           if (event.request.mode === 'navigate') return caches.match('./index.html');
           return new Response('Sin conexión', { status: 503 });
         });
