@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="J&J Ventas">
+  <meta name="theme-color" content="#007aff">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>J&amp;J - Punto de Venta Playeras</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div id="banner-offline" class="banner-offline hidden">Sin internet — guardando en el teléfono</div>
+
+  <div id="toast" class="toast hidden">
+    <span id="toast-texto">Venta registrada</span>
+    <button id="toast-deshacer" onclick="deshacerUltimaVenta()">Deshacer</button>
+  </div>
+
+  <!-- PANTALLA 1: VENDER -->
+  <div id="pantalla-venta" class="pantalla activa">
+    <header>
+      <h1>J&amp;J · Nueva Venta</h1>
+      <p class="subtitulo"></p>
+    </header>
+
+    <div class="contenedor-principal">
+      <div class="seccion">
+        <label>Venta rápida</label>
+        <div class="grupo-presets" id="grupo-presets">
+          <button class="btn-preset" onclick="aplicarPreset('Corta','Lisa','38',110)">Corta Unitalla $110</button>
+          <button class="btn-preset" onclick="aplicarPreset('Corta','Lisa','36',120)">Manga Larga Unitalla · $120</button>
+          <button class="btn-preset" onclick="aplicarPreset('Corta','Combinada','XL',125)">XL manga corta 125</button>
+          <button class="btn-preset" onclick="aplicarPreset('Corta','Combinada','XG',140)">XG manga corta 125</button>
+
+        </div>
+        <p class="ayuda">Toca un boton y solo ajusta cantidad y cobro. Los precios se pueden cambiar.</p>
+      </div>
+
+      <div class="seccion">
+        <label>1. Cliente (Opcional)</label>
+        <input type="text" id="input-cliente" class="input-gigante" placeholder="Ej. Público General..." list="lista-clientes" oninput="buscarPrecioCliente()" autocomplete="off">
+        <datalist id="lista-clientes"></datalist>
+      </div>
+
+      <div class="seccion">
+        <label>2. Tipo de manga</label>
+        <div class="grupo-botones" id="grupo-manga">
+          <button class="btn-opcion" onclick="seleccionar('manga', 'Corta', event)">Manga Corta</button>
+          <button class="btn-opcion" onclick="seleccionar('manga', 'Larga', event)">Manga Larga</button>
+        </div>
+      </div>
+
+      <div class="seccion">
+        <label>3. Estilo</label>
+        <div class="grupo-botones" id="grupo-estilo">
+          <button class="btn-opcion" onclick="seleccionar('estilo', 'Lisa', event)">Lisa</button>
+          <button class="btn-opcion" onclick="seleccionar('estilo', 'Combinada', event)">Combinada</button>
+        </div>
+      </div>
+
+      <div class="seccion">
+        <label>4. Talla</label>
+        <div class="grupo-botones cuadricula" id="grupo-talla">
+          <button class="btn-opcion" onclick="seleccionar('talla', '34', event)">34</button>
+          <button class="btn-opcion" onclick="seleccionar('talla', '36', event)">36</button>
+          <button class="btn-opcion" onclick="seleccionar('talla', '38', event)">38</button>
+          <button class="btn-opcion" onclick="seleccionar('talla', '40', event)">40</button>
+          <button class="btn-opcion" onclick="seleccionar('talla', 'XL', event)">XL</button>
+          <button class="btn-opcion" id="btn-xg" onclick="seleccionar('talla', 'XG', event)">XG</button>
+        </div>
+      </div>
+
+      <div class="seccion">
+        <label>5. ¿Cuántas piezas?</label>
+        <div class="control-cantidad">
+          <button class="btn-cant" onclick="cambiarCantidadBoton(-1)">-</button>
+          <input type="number" id="input-cantidad" value="1" inputmode="numeric" oninput="recalcularDesdeUnitario()">
+          <button class="btn-cant" onclick="cambiarCantidadBoton(1)">+</button>
+        </div>
+      </div>
+
+      <div class="seccion">
+        <label>6. ¿Cómo te pagó?</label>
+        <div class="grupo-botones" id="grupo-pago">
+          <button class="btn-opcion seleccionado" onclick="seleccionarPago('Efectivo', event)">Efectivo</button>
+          <button class="btn-opcion" onclick="seleccionarPago('Transferencia', event)">Transferencia</button>
+        </div>
+      </div>
+
+      <div class="seccion seccion-doble">
+        <div class="caja-precio">
+          <label style="font-size: 0.9rem;">Precio x Pieza</label>
+          <div class="input-precio-contenedor mini">
+            <span class="simbolo-peso">$</span>
+            <input type="number" id="input-precio" placeholder="0" inputmode="decimal" oninput="recalcularDesdeUnitario()">
+          </div>
+        </div>
+        <div class="caja-precio">
+          <label style="font-size: 0.9rem; color: var(--verde);">Total a Cobrar</label>
+          <div class="input-precio-contenedor mini">
+            <span class="simbolo-peso" style="color: var(--verde);">$</span>
+            <input type="number" id="input-total" placeholder="0" inputmode="decimal" style="color: var(--verde);" oninput="recalcularDesdeTotal()">
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-vender" onclick="registrarVenta()">Registrar venta</button>
+      <p class="ayuda centro">El producto queda seleccionado para la siguiente venta. Solo cambia cliente y cantidad.</p>
+    </div>
+  </div>
+
+  <!-- PANTALLA 2: CAJA -->
+  <div id="pantalla-lista" class="pantalla hidden">
+    <header>
+      <h1>Caja Actual</h1>
+    </header>
+    <div class="contenedor-principal">
+      <div class="caja-actual-resumen">
+        <div>
+          <span style="color: var(--gris); font-size: 0.9rem; display: block;">Efectivo en Caja</span>
+          <strong style="font-size: 1.8rem; color: var(--verde);" id="turno-dinero">$0</strong>
+          <span style="color: var(--gris); font-size: 0.85rem; display: block;" id="turno-otros">$0 en transferencia / tarjeta</span>
+        </div>
+        <button class="btn-corte" onclick="abrirModalCorte()">Hacer corte</button>
+      </div>
+
+      <div class="fila-botones">
+        <button class="btn-secundario" onclick="exportarTXT('hoy')">Exportar hoy (.txt)</button>
+        <button class="btn-secundario" onclick="cerrarDiaYExportar()">Cerrar día y exportar</button>
+      </div>
+      <p class="ayuda" id="texto-ultima-exportacion">Última exportación: nunca. Exporta al final del día, con o sin internet.</p>
+
+      <h3 style="font-size: 1rem; color: var(--gris); margin-bottom: 15px;">Ventas sin cortar:</h3>
+      <div id="contenedor-lista-ventas"></div>
+    </div>
+  </div>
+
+  <!-- PANTALLA 3: HISTORIAL / CRUD -->
+  <div id="pantalla-historial" class="pantalla hidden">
+    <header>
+      <h1>Historial de Ventas</h1>
+    </header>
+    <div class="contenedor-principal">
+      <div class="seccion">
+        <input type="text" id="input-buscar" class="input-gigante" placeholder="Buscar cliente, talla o producto..." oninput="mostrarHistorial()">
+      </div>
+      <div class="fila-botones">
+        <select id="filtro-estado" class="select-filtro" onchange="mostrarHistorial()">
+          <option value="todas">Todas</option>
+          <option value="activa" selected>Activas</option>
+          <option value="anulada">Anuladas</option>
+        </select>
+        <select id="filtro-pago" class="select-filtro" onchange="mostrarHistorial()">
+          <option value="todos">Todos los pagos</option>
+          <option value="Efectivo">Efectivo</option>
+          <option value="Transferencia">Transferencia</option>
+          <option value="Tarjeta">Tarjeta</option>
+        </select>
+        <button class="btn-secundario" onclick="exportarTXT('todo')">Exportar todo</button>
+      </div>
+      <p class="ayuda" id="texto-historial-total"></p>
+      <div id="contenedor-historial"></div>
+    </div>
+  </div>
+
+  <!-- PANTALLA 4: ANALÍTICA -->
+  <div id="pantalla-corte" class="pantalla hidden">
+    <header>
+      <h1>Analítica de Ventas</h1>
+    </header>
+    <div class="contenedor-principal">
+      <div class="selector-tiempo">
+        <button class="btn-tiempo activo" onclick="cambiarFiltroTiempo('hoy', event)">Hoy</button>
+        <button class="btn-tiempo" onclick="cambiarFiltroTiempo('semana', event)">Esta Semana</button>
+        <button class="btn-tiempo" onclick="cambiarFiltroTiempo('mes', event)">Este Mes</button>
+      </div>
+
+      <div class="tarjeta-resumen" style="background: var(--verde); color: white;">
+        <div class="dato-grande">
+          <span class="etiqueta" style="color: #e5fbe9;">Ingresos del periodo</span>
+          <span class="valor" style="color: white;" id="corte-dinero">$0</span>
+        </div>
+        <div class="dato-pequeno" style="border-top-color: rgba(255,255,255,0.3);">
+          <span>Piezas Vendidas:</span>
+          <span id="corte-piezas">0</span>
+        </div>
+        <div class="dato-pequeno" style="border-top-color: rgba(255,255,255,0.3);">
+          <span>Ticket promedio:</span>
+          <span id="corte-ticket">$0</span>
+        </div>
+      </div>
+
+      <div class="panel-analitico">
+        <h3>Mejor producto del periodo</h3>
+        <p id="mejor-producto" style="font-size: 1.1rem; font-weight: bold;">Sin datos</p>
+        <p id="mejor-cliente" style="color: var(--gris); margin-top: 6px;">Sin datos</p>
+      </div>
+
+      <div class="panel-analitico">
+        <h3>Por método de pago</h3>
+        <div id="grafica-pagos"></div>
+      </div>
+
+      <div class="panel-analitico">
+        <h3>Tendencia de Ventas (Piezas)</h3>
+        <div class="grafica-tendencia" id="grafica-tendencia"></div>
+      </div>
+
+      <div class="panel-analitico">
+        <h3>Distribución de Producto</h3>
+        <div class="comparativa-fila">
+          <span class="etiqueta-comp">M. Corta <strong id="stat-corta">0</strong></span>
+          <div class="barra-doble">
+            <div id="barra-corta" class="relleno-azul"></div>
+            <div id="barra-larga" class="relleno-gris"></div>
+          </div>
+          <span class="etiqueta-comp right"><strong id="stat-larga">0</strong> M. Larga</span>
+        </div>
+        <div class="comparativa-fila">
+          <span class="etiqueta-comp">Lisas <strong id="stat-lisa">0</strong></span>
+          <div class="barra-doble">
+            <div id="barra-lisa" class="relleno-azul"></div>
+            <div id="barra-combinada" class="relleno-gris"></div>
+          </div>
+          <span class="etiqueta-comp right"><strong id="stat-combinada">0</strong> Comb.</span>
+        </div>
+      </div>
+
+      <div class="panel-analitico">
+        <h3>Tallas más vendidas</h3>
+        <div id="grafica-tallas"></div>
+      </div>
+
+      <button class="btn-secundario ancho" onclick="exportarTXT('periodo')">Exportar este periodo (.txt)</button>
+      <p class="ayuda centro">El .txt usa ; como separador.</p>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR - CRUD COMPLETO -->
+  <div id="ventana-editar" class="pantalla-flotante hidden">
+    <div class="tarjeta-flotante">
+      <h2 style="margin-bottom: 10px;">Corregir Venta</h2>
+      <p id="texto-editar-info" style="color: var(--gris); margin-bottom: 20px;"></p>
+      <div class="seccion">
+        <label>Cliente:</label>
+        <input type="text" id="input-cliente-edicion" class="input-gigante">
+      </div>
+      <div class="seccion">
+        <label>Manga:</label>
+        <div class="grupo-botones" id="grupo-manga-edicion">
+          <button class="btn-opcion" onclick="seleccionarEdicion('manga','Corta',event)">Corta</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('manga','Larga',event)">Larga</button>
+        </div>
+      </div>
+      <div class="seccion">
+        <label>Estilo:</label>
+        <div class="grupo-botones" id="grupo-estilo-edicion">
+          <button class="btn-opcion" onclick="seleccionarEdicion('estilo','Lisa',event)">Lisa</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('estilo','Combinada',event)">Combinada</button>
+        </div>
+      </div>
+      <div class="seccion">
+        <label>Talla:</label>
+        <div class="grupo-botones cuadricula" id="grupo-talla-edicion">
+          <button class="btn-opcion" onclick="seleccionarEdicion('talla','34',event)">34</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('talla','36',event)">36</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('talla','38',event)">38</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('talla','40',event)">40</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('talla','XL',event)">XL</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('talla','XG',event)">XG</button>
+        </div>
+      </div>
+      <div class="seccion">
+        <label>Piezas correctas:</label>
+        <div class="control-cantidad">
+          <button class="btn-cant" onclick="cambiarCantidadEdicion(-1)">-</button>
+          <input type="number" id="input-cantidad-edicion" inputmode="numeric">
+          <button class="btn-cant" onclick="cambiarCantidadEdicion(1)">+</button>
+        </div>
+      </div>
+      <div class="seccion">
+        <label>Precio correcto por pieza:</label>
+        <div class="input-precio-contenedor mini">
+          <span class="simbolo-peso">$</span>
+          <input type="number" id="input-precio-edicion" inputmode="decimal">
+        </div>
+      </div>
+      <div class="seccion">
+        <label>Método de pago:</label>
+        <div class="grupo-botones" id="grupo-pago-edicion">
+          <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Efectivo',event)">Efectivo</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Transferencia',event)">Transferencia</button>
+          <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Tarjeta',event)">Tarjeta</button>
+        </div>
+      </div>
+      <button class="btn-vender" style="margin-bottom: 10px;" onclick="guardarCorreccion()">Guardar cambios</button>
+      <button class="btn-limpiar" style="margin-top: 0; padding: 15px;" onclick="cerrarEdicion()">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- MODAL ANULAR -->
+  <div id="ventana-anular" class="pantalla-flotante hidden">
+    <div class="tarjeta-flotante">
+      <h2 style="margin-bottom: 10px; color: var(--rojo);">Anular venta</h2>
+      <p id="texto-anular-info" style="color: var(--gris); margin-bottom: 15px;"></p>
+      <p style="margin-bottom: 15px; font-size: 0.95rem;">No se borra. Queda guardada como anulada para que el corte y el BI cuadren.</p>
+      <div class="seccion">
+        <label>Motivo:</label>
+        <select id="input-motivo-anular" class="select-filtro ancho">
+          <option value="Error de cobro">Error de cobro</option>
+          <option value="Error de producto">Error de producto</option>
+          <option value="Devolución">Devolución</option>
+          <option value="Venta duplicada">Venta duplicada</option>
+          <option value="Otro">Otro</option>
+        </select>
+      </div>
+      <button class="btn-vender" style="margin-bottom: 10px; background-color: var(--rojo); box-shadow: 0 4px 15px rgba(255,59,48,0.3);" onclick="confirmarAnular()">Sí, anular venta</button>
+      <button class="btn-limpiar" style="margin-top: 0; padding: 15px;" onclick="cerrarAnular()">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- MODAL CORTE -->
+  <div id="ventana-corte" class="pantalla-flotante hidden">
+    <div class="tarjeta-flotante">
+      <h2 style="margin-bottom: 5px; color: var(--azul-ios);">Cierre de Turno</h2>
+      <p style="color: var(--gris); margin-bottom: 20px; font-size: 0.95rem;">Retira este dinero de la caja. Las ventas se guardarán en las analíticas.</p>
+      <div class="tarjeta-resumen" style="margin-bottom: 20px; border: 2px dashed var(--azul-ios);">
+        <div class="dato-grande">
+          <span class="etiqueta">Efectivo a retirar</span>
+          <span class="valor" id="resumen-corte-dinero">$0</span>
+        </div>
+        <div class="dato-pequeno">
+          <span>Prendas del turno:</span>
+          <span id="resumen-corte-piezas" style="color: var(--texto);">0</span>
+        </div>
+        <div class="dato-pequeno">
+          <span>Transferencia / tarjeta:</span>
+          <span id="resumen-corte-otros" style="color: var(--texto);">$0</span>
+        </div>
+      </div>
+      <button class="btn-vender" style="margin-bottom: 10px; background-color: var(--azul-ios); box-shadow: 0 4px 15px rgba(0, 122, 255, 0.3);" onclick="confirmarCorte()">Confirmar y vaciar caja</button>
+      <button class="btn-limpiar" style="margin-top: 0; padding: 15px;" onclick="cerrarModalCorte()">Cancelar</button>
+    </div>
+  </div>
+
+  <nav class="barra-inferior">
+    <button class="btn-nav activo" id="nav-venta" onclick="cambiarPantalla('venta')">Vender</button>
+    <button class="btn-nav" id="nav-lista" onclick="cambiarPantalla('lista')">Caja</button>
+    <button class="btn-nav" id="nav-historial" onclick="cambiarPantalla('historial')">Historial</button>
+    <button class="btn-nav" id="nav-corte" onclick="cambiarPantalla('corte')">Analítica</button>
+  </nav>
+
+  <script src="script.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('./sw.js').catch(function(){});
+      });
+    }
+  </script>
+</body>
+</html>
