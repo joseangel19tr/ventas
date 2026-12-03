@@ -1,9 +1,4 @@
-# J&J Ventas v2 — Playeras
-
-Versión mejorada, autorizada por Jose el 22 nov 2026.
-NO incluye: folio, descuento, ni cambios de fecha/hora. La lógica de fecha queda igual a la v1.
-
-## Qué cambió
+# J&J Ventas 
 
 ### 1. Exportar en .txt (para BI)
 - Botones en Caja, Historial y Analítica: `Exportar hoy (.txt)`, `Exportar todo`, `Exportar este periodo`.
@@ -12,13 +7,8 @@ NO incluye: folio, descuento, ni cambios de fecha/hora. La lógica de fecha qued
 - En iPhone usa Compartir: sale a Archivos, WhatsApp o Correo, sin internet.
 - Archivo: `ventas_jyj_2026-11-22.txt`
 
-Ejemplo:
-```
-fecha;cliente;manga;estilo;talla;cantidad;precio_unitario;total;metodo_pago;estado;corte
-2026-11-22T14:03:00-06:00;Publico General;Corta;Lisa;38;2;150;300;Efectivo;activa;no
-```
 
-Columnas para BI: fecha, cliente, manga, estilo, talla, cantidad, precio_unitario, total, metodo_pago, estado, corte. Con eso sacas ingresos, piezas, ticket promedio, mejor producto, mejor cliente y ventas por pago.
+
 
 ### 2. CRUD completo
 - **Crear:** igual que antes + método de pago (Efectivo / Transferencia / Tarjeta).
@@ -49,13 +39,6 @@ Extra: al registrar sale un aviso 5 segundos con Deshacer.
 - El producto queda seleccionado para la siguiente venta. Solo se limpia cliente y cantidad.
 - Botones mínimo 56px, botón verde fijo y grande, 4 pestañas abajo: Vender, Caja, Historial, Analítica.
 
-## Cómo subirlo a Netlify
-1. Copia los 5 archivos + tu `icon.png` actual a una carpeta.
-2. Arrastra la carpeta a Netlify Drop, o sube a tu sitio `ventasjyj.netlify.app` reemplazando los archivos viejos.
-3. Abre el sitio en el iPhone con Safari.
-4. Compartir > Añadir a pantalla de inicio.
-5. Abre desde el icono. La primera vez con internet, luego funciona sin red.
-
 ## Cómo usar el .txt para BI
 1. Al final del día, toca `Cerrar día y exportar`.
 2. Comparte a Archivos o por WhatsApp.
@@ -68,4 +51,3 @@ Extra: al registrar sale un aviso 5 segundos con Deshacer.
 - `styles.css` — diseño iOS, banner offline, toast, presets
 - `manifest.json` — PWA iPhone
 - `sw.js` — caché offline v2
-- Copia tu `icon.png` de la v1 a esta carpeta, no venía en los archivos subidos.
