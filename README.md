@@ -33,6 +33,7 @@ Extra: al registrar sale un aviso 5 segundos con Deshacer.
 - Mejor producto del periodo (manga + estilo + talla con más piezas).
 - Mejor cliente del periodo.
 - Ventas por método de pago en barras.
+-Se agrego metricas de promedio además de una base de costos del negocio sacando el promedio 
 
 ### 6. UX para el vendedor
 - Venta rápida: 3 presets arriba (Corta Lisa 38 $150, etc.). Los precios se pueden editar en el código, en `aplicarPreset`.

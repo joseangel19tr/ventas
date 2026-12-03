@@ -36,8 +36,7 @@
           <button class="btn-preset" onclick="aplicarPreset('Corta','Lisa','38',110)">Corta Unitalla $110</button>
           <button class="btn-preset" onclick="aplicarPreset('Corta','Lisa','36',120)">Manga Larga Unitalla · $120</button>
           <button class="btn-preset" onclick="aplicarPreset('Corta','Combinada','XL',125)">XL manga corta 125</button>
-          <button class="btn-preset" onclick="aplicarPreset('Corta','Combinada','XG',140)">XG manga corta 125</button>
-
+          <button class="btn-preset" onclick="aplicarPreset('Corta','Combinada','XG',140)">XG manga corta 140</button>
         </div>
         <p class="ayuda">Toca un boton y solo ajusta cantidad y cobro. Los precios se pueden cambiar.</p>
       </div>
@@ -134,6 +133,10 @@
         <button class="btn-secundario" onclick="exportarTXT('hoy')">Exportar hoy (.txt)</button>
         <button class="btn-secundario" onclick="cerrarDiaYExportar()">Cerrar día y exportar</button>
       </div>
+      <div class="fila-botones" style="align-items: center;">
+        <span class="ayuda" id="estado-sync-texto" style="flex: 1; margin-top: 0;">Respaldo al día (0 ventas nuevas)</span>
+        <button class="btn-secundario" style="flex: 0 0 auto; padding: 10px 14px;" onclick="respaldarNuevas(true)">Respaldar nuevas</button>
+      </div>
       <p class="ayuda" id="texto-ultima-exportacion">Última exportación: nunca. Exporta al final del día, con o sin internet.</p>
 
       <h3 style="font-size: 1rem; color: var(--gris); margin-bottom: 15px;">Ventas sin cortar:</h3>
@@ -197,9 +200,39 @@
       </div>
 
       <div class="panel-analitico">
-        <h3>Mejor producto del periodo</h3>
-        <p id="mejor-producto" style="font-size: 1.1rem; font-weight: bold;">Sin datos</p>
-        <p id="mejor-cliente" style="color: var(--gris); margin-top: 6px;">Sin datos</p>
+        <h3>Predicción y Ritmo (Historial)</h3>
+        <p style="font-size: 0.85rem; color: var(--gris);">Cierre estimado del mes (Run Rate)</p>
+        <p id="run-rate-monto" style="font-size: 1.6rem; font-weight: bold; color: var(--azul-ios);">$0.00</p>
+        <p id="run-rate-detalle" class="ayuda" style="margin-top: 4px; margin-bottom: 12px;">Sin datos registrados este mes</p>
+        <div class="dato-pequeno" style="border-top-color: #eee; font-size: 0.95rem; padding-top: 10px;">
+          <span>Meta esperada hoy:</span>
+          <span id="pronostico-hoy" style="color: var(--azul-ios);">$0.00</span>
+        </div>
+        <div class="dato-pequeno" style="border-top-color: #eee; font-size: 0.95rem; padding-top: 10px;">
+          <span>Pronóstico próximos 7 días:</span>
+          <span id="pronostico-semana" style="color: var(--verde);">$0.00</span>
+        </div>
+        <p id="pronostico-nota" class="ayuda" style="margin-top: 8px;">Basado en promedio de tus últimas 4 semanas por día.</p>
+      </div>
+
+      <div class="panel-analitico">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+          <h3 style="margin: 0; border: none; padding: 0;">Estado del Negocio (Equilibrio)</h3>
+          <button class="btn-accion-chico btn-editar" style="flex: 0 0 auto; min-height: 34px; padding: 6px 12px; font-size: 0.85rem;" onclick="abrirModalCostos()">Configurar</button>
+        </div>
+        <p id="pe-estado" style="font-size: 1.1rem; font-weight: bold;">Configura tus costos para ver tu punto de equilibrio</p>
+        <div class="contenedor-barra-talla" style="margin: 10px 0; height: 22px;">
+          <div id="pe-barra" class="relleno-talla" style="width: 0%; background-color: var(--verde);"></div>
+          <span id="pe-porcentaje" class="numero-talla" style="top: 3px; color: var(--texto);">0%</span>
+        </div>
+        <p id="pe-detalle" class="ayuda" style="margin-top: 4px;">Captura costos fijos del mes y costo promedio por playera.</p>
+      </div>
+
+      <div class="panel-analitico">
+        <h3>Productos Clave (Pareto 80/20)</h3>
+        <p id="mejor-producto" style="font-size: 1.05rem; font-weight: bold;">Sin datos</p>
+        <p id="mejor-cliente" style="color: var(--gris); margin-top: 4px; margin-bottom: 12px;">Sin datos</p>
+        <div id="grafica-pareto"></div>
       </div>
 
       <div class="panel-analitico">
@@ -208,7 +241,7 @@
       </div>
 
       <div class="panel-analitico">
-        <h3>Tendencia de Ventas (Piezas)</h3>
+        <h3>Tendencia de Ventas (Últimos 6 días)</h3>
         <div class="grafica-tendencia" id="grafica-tendencia"></div>
       </div>
 
@@ -239,6 +272,24 @@
 
       <button class="btn-secundario ancho" onclick="exportarTXT('periodo')">Exportar este periodo (.txt)</button>
       <p class="ayuda centro">El .txt usa ; como separador.</p>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIGURAR COSTOS (PUNTO DE EQUILIBRIO) -->
+  <div id="ventana-costos" class="pantalla-flotante hidden">
+    <div class="tarjeta-flotante">
+      <h2 style="margin-bottom: 8px; color: var(--azul-ios);">Costos del Negocio</h2>
+      <p class="ayuda" style="margin-bottom: 18px;">Se guardan en tu teléfono para calcular tu margen real y punto de equilibrio mensual.</p>
+      <div class="seccion">
+        <label>Costos fijos mensuales ($):</label>
+        <input type="number" id="input-costos-fijos" class="input-gigante" placeholder="Ej. 5000 (renta, luz, internet)" inputmode="decimal">
+      </div>
+      <div class="seccion">
+        <label>Costo promedio por playera ($):</label>
+        <input type="number" id="input-costo-pieza" class="input-gigante" placeholder="Ej. 65" inputmode="decimal">
+      </div>
+      <button class="btn-vender" style="margin-bottom: 10px; background-color: var(--azul-ios); box-shadow: 0 4px 15px rgba(0, 122, 255, 0.3);" onclick="guardarConfigFinanciera()">Guardar costos</button>
+      <button class="btn-limpiar" style="margin-top: 0; padding: 15px;" onclick="cerrarModalCostos()">Cancelar</button>
     </div>
   </div>
 
@@ -296,7 +347,6 @@
         <div class="grupo-botones" id="grupo-pago-edicion">
           <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Efectivo',event)">Efectivo</button>
           <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Transferencia',event)">Transferencia</button>
-          <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Tarjeta',event)">Tarjeta</button>
         </div>
       </div>
       <button class="btn-vender" style="margin-bottom: 10px;" onclick="guardarCorreccion()">Guardar cambios</button>
@@ -309,7 +359,7 @@
     <div class="tarjeta-flotante">
       <h2 style="margin-bottom: 10px; color: var(--rojo);">Anular venta</h2>
       <p id="texto-anular-info" style="color: var(--gris); margin-bottom: 15px;"></p>
-      <p style="margin-bottom: 15px; font-size: 0.95rem;">No se borra. Queda guardada como anulada para que el corte y el BI cuadren.</p>
+      <p style="margin-bottom: 15px; font-size: 0.95rem;">No se borra. Queda guardada como anulada</p>
       <div class="seccion">
         <label>Motivo:</label>
         <select id="input-motivo-anular" class="select-filtro ancho">

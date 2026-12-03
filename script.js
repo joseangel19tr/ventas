@@ -1,6 +1,6 @@
-
 let historialVentas = [];
 let clientesGuardados = {};
+let configFinanciera = { costosFijos: 0, costoPieza: 0 };
 let ventaActual = { manga: '', estilo: '', talla: '', metodoPago: 'Efectivo' };
 let ventaEditando = { manga: '', estilo: '', talla: '', metodoPago: 'Efectivo' };
 let idVentaEditando = null;
@@ -9,6 +9,17 @@ let filtroAnalitica = 'hoy';
 let ultimaVentaId = null;
 let temporizadorToast = null;
 let dbPromise = null;
+
+function generarUUID() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0;
+    var v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
 
 function abrirDB() {
   if (dbPromise) return dbPromise;
@@ -36,6 +47,17 @@ function idbPoner(store, valor) {
     });
   });
 }
+function idbBorrar(store, key) {
+  return abrirDB().then(function(db) {
+    if (!db) return;
+    return new Promise(function(res) {
+      var tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).delete(key);
+      tx.oncomplete = function() { res(); };
+      tx.onerror = function() { res(); };
+    });
+  });
+}
 function idbLeerTodo(store) {
   return abrirDB().then(function(db) {
     if (!db) return null;
@@ -47,26 +69,33 @@ function idbLeerTodo(store) {
     });
   });
 }
-function guardarTodo() {
-  // localStorage sigue como copia inmediata, IndexedDB como base durable
+function guardarLocalStorage() {
   try {
     localStorage.setItem('ventasPlayerasV3', JSON.stringify(historialVentas));
     localStorage.setItem('directorioClientesV3', JSON.stringify(clientesGuardados));
+    localStorage.setItem('jyj_config_financiera', JSON.stringify(configFinanciera));
   } catch (e) {}
-  // Guardar cada venta en IndexedDB (sin bloquear la UI)
+}
+function guardarTodo() {
+  guardarLocalStorage();
   historialVentas.forEach(function(v) { idbPoner('ventas', v); });
   idbPoner('meta', { clave: 'clientes', valor: clientesGuardados });
+  idbPoner('meta', { clave: 'finanzas', valor: configFinanciera });
+  actualizarIndicadorSync();
 }
 function cargarDatosIniciales() {
   var lsVentas = [];
   var lsClientes = {};
+  var lsFinanzas = { costosFijos: 0, costoPieza: 0 };
   try {
     lsVentas = JSON.parse(localStorage.getItem('ventasPlayerasV3')) || [];
     lsClientes = JSON.parse(localStorage.getItem('directorioClientesV3')) || {};
+    lsFinanzas = JSON.parse(localStorage.getItem('jyj_config_financiera')) || { costosFijos: 0, costoPieza: 0 };
   } catch (e) {}
-  return idbLeerTodo('ventas').then(function(idbVentas) {
+  return Promise.all([idbLeerTodo('ventas'), idbLeerTodo('meta')]).then(function(resultados) {
+    var idbVentas = resultados[0];
+    var idbMeta = resultados[1] || [];
     if (idbVentas && idbVentas.length > 0) {
-      // IndexedDB manda si tiene más datos que localStorage
       historialVentas = idbVentas;
     } else if (lsVentas.length > 0) {
       historialVentas = lsVentas;
@@ -74,20 +103,30 @@ function cargarDatosIniciales() {
     } else {
       historialVentas = [];
     }
+    var metaFin = idbMeta.find(function(m) { return m.clave === 'finanzas'; });
+    configFinanciera = (metaFin && metaFin.valor) ? metaFin.valor : lsFinanzas;
+
+    var huboMigracion = false;
     historialVentas.forEach(function(v) {
       if (!v.estado) v.estado = 'activa';
       if (!v.metodoPago) v.metodoPago = 'Efectivo';
       if (typeof v.corteHecho === 'undefined') v.corteHecho = false;
+      if (!v.uuid) { v.uuid = generarUUID(); huboMigracion = true; }
     });
+    if (huboMigracion) guardarTodo();
     clientesGuardados = lsClientes;
     cargarClientes();
     actualizarTextoExportacion();
-    actualizarBannerOffline();
+    actualizarIndicadorSync();
   });
 }
 
-// ================= UTILIDADES DE FECHA - SIN CAMBIOS (v1) =================
+// ================= UTILIDADES DE FECHA =================
 function obtenerFechaLocal() { return new Date().toISOString(); }
+function claveDiaLocal(fecha) {
+  var d = new Date(fecha);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 function esMismoDia(fechaISO1, fechaISO2) {
   const d1 = new Date(fechaISO1); const d2 = new Date(fechaISO2);
   return d1.getDate() === d2.getDate() && d1.getMonth() === d2.getMonth() && d1.getFullYear() === d2.getFullYear();
@@ -108,15 +147,63 @@ function estaEnRango(fechaISO, rango) {
   return true;
 }
 
-// ================= OFFLINE =================
-function actualizarBannerOffline() {
+// ================= OFFLINE Y RESPALDO INTELIGENTE =================
+function actualizarIndicadorSync() {
+  var nuevas = ventasParaExportar('nuevas').length;
   var b = document.getElementById('banner-offline');
-  if (!b) return;
-  if (navigator.onLine === false) b.classList.remove('hidden');
-  else b.classList.add('hidden');
+  if (b) {
+    if (navigator.onLine === false) {
+      b.style.background = '#fff3cd';
+      b.style.color = '#7a4a00';
+      b.style.cursor = 'default';
+      b.onclick = null;
+      b.innerText = nuevas > 0
+        ? 'Sin internet — ' + nuevas + ' ventas nuevas guardadas en el teléfono'
+        : 'Sin internet — guardando en el teléfono';
+      b.classList.remove('hidden');
+    } else if (nuevas > 0) {
+      b.style.background = '#e5f1ff';
+      b.style.color = '#007aff';
+      b.style.cursor = 'pointer';
+      b.innerText = 'Conexión lista — Toca aquí para respaldar ' + nuevas + ' ventas nuevas';
+      b.onclick = function() { respaldarNuevas(true); };
+      b.classList.remove('hidden');
+    } else {
+      b.onclick = null;
+      b.classList.add('hidden');
+    }
+  }
+  var txt = document.getElementById('estado-sync-texto');
+  if (txt) {
+    txt.innerText = nuevas === 0
+      ? 'Respaldo al día (0 ventas nuevas)'
+      : 'Respaldo pendiente: ' + nuevas + ' ventas nuevas';
+  }
 }
-window.addEventListener('online', actualizarBannerOffline);
-window.addEventListener('offline', actualizarBannerOffline);
+function actualizarBannerOffline() {
+  actualizarIndicadorSync();
+}
+function respaldarNuevas(manual) {
+  var nuevas = ventasParaExportar('nuevas');
+  if (nuevas.length === 0) {
+    if (manual) mostrarToast('Todo está respaldado (0 ventas nuevas).', false);
+    return;
+  }
+  exportarTXT('nuevas');
+}
+window.addEventListener('online', function() {
+  actualizarIndicadorSync();
+  var nuevas = ventasParaExportar('nuevas').length;
+  if (nuevas > 0) {
+    mostrarToast('Conexión recuperada: ' + nuevas + ' ventas listas para respaldar', false);
+  }
+});
+window.addEventListener('offline', actualizarIndicadorSync);
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'visible') {
+    actualizarIndicadorSync();
+  }
+});
 
 // ================= TOAST DESHACER =================
 function mostrarToast(texto, mostrarDeshacer) {
@@ -131,8 +218,11 @@ function deshacerUltimaVenta() {
   if (!ultimaVentaId) return;
   var idx = historialVentas.findIndex(function(v) { return v.id === ultimaVentaId; });
   if (idx !== -1) {
+    var venta = historialVentas[idx];
     historialVentas.splice(idx, 1);
-    guardarTodo();
+    guardarLocalStorage();
+    idbBorrar('ventas', ultimaVentaId);
+    actualizarIndicadorSync();
     ultimaVentaId = null;
     document.getElementById('toast').classList.add('hidden');
     mostrarListaVentas();
@@ -170,8 +260,6 @@ function aplicarPreset(manga, estilo, talla, precio) {
   ventaActual.manga = manga; ventaActual.estilo = estilo; ventaActual.talla = talla;
   marcarSeleccion('manga', manga); marcarSeleccion('estilo', estilo); marcarSeleccion('talla', talla);
   document.getElementById('input-cantidad').value = '1';
-  // El precio del preset manda. Antes aquí se llamaba a buscarPrecioCliente()
-  // y si ese cliente ya tenía un precio guardado, por ejemplo 150, lo pisaba.
   document.getElementById('input-precio').value = precio;
   recalcularDesdeUnitario();
 }
@@ -179,7 +267,6 @@ function marcarSeleccion(categoria, valor) {
   document.querySelectorAll('#grupo-' + categoria + ' .btn-opcion').forEach(function(btn) {
     btn.classList.toggle('seleccionado', btn.textContent.trim().toLowerCase().indexOf(valor.toLowerCase()) !== -1 || btn.textContent.trim() === valor);
   });
-  // Corrección para tallas numéricas: marcar por texto exacto
   if (categoria === 'talla') {
     document.querySelectorAll('#grupo-talla .btn-opcion').forEach(function(btn) {
       btn.classList.toggle('seleccionado', btn.textContent.trim() === valor);
@@ -191,7 +278,6 @@ function seleccionar(categoria, valor, evento) {
   const botones = document.querySelectorAll(`#grupo-${categoria} .btn-opcion`);
   botones.forEach(btn => btn.classList.remove('seleccionado'));
   evento.target.classList.add('seleccionado');
-  // XG disponible para manga corta y manga larga, sin restricción.
   buscarPrecioCliente();
 }
 function seleccionarPago(metodo, evento) {
@@ -239,6 +325,7 @@ function registrarVenta() {
   }
   var nuevaVenta = {
     id: Date.now() + Math.floor(Math.random() * 1000),
+    uuid: generarUUID(),
     fecha: obtenerFechaLocal(),
     cliente: cliente,
     manga: ventaActual.manga,
@@ -254,7 +341,6 @@ function registrarVenta() {
   historialVentas.push(nuevaVenta);
   ultimaVentaId = nuevaVenta.id;
   guardarTodo();
-  // UX vendedor: el producto queda para la siguiente venta, solo se limpia cliente y cantidad
   document.getElementById('input-cliente').value = '';
   document.getElementById('input-precio').value = '';
   document.getElementById('input-total').value = '';
@@ -265,8 +351,6 @@ function registrarVenta() {
 }
 
 // ================= EXPORTAR TXT - PARA BI =================
-// Formato: fecha;cliente;manga;estilo;talla;cantidad;precio_unitario;total;metodo_pago;estado;corte
-// Separador ; para que Excel México lo abra directo. Sin folio, sin descuento.
 function limpiarTextoCSV(texto) {
   return String(texto == null ? '' : texto).replace(/;/g, ',').replace(/\n/g, ' ').trim();
 }
@@ -300,7 +384,6 @@ function generarContenidoTXT(ventas) {
       v.corteHecho ? 'si' : 'no'
     ].join(';'));
   });
-  // Resumen al final, útil para verificar sin abrir Excel
   var total = ventas.reduce(function(a, v) { return a + (v.totalDinero || 0); }, 0);
   var piezas = ventas.reduce(function(a, v) { return a + (v.cantidad || 0); }, 0);
   lineas.push('');
@@ -311,6 +394,7 @@ function nombreArchivoTXT(tipo) {
   var hoy = new Date();
   var f = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
   if (tipo === 'todo') return 'ventas_jyj_todo_' + f + '.txt';
+  if (tipo === 'nuevas') return 'ventas_jyj_nuevas_' + f + '.txt';
   if (tipo === 'periodo') return 'ventas_jyj_' + filtroAnalitica + '_' + f + '.txt';
   return 'ventas_jyj_' + f + '.txt';
 }
@@ -321,13 +405,14 @@ function exportarTXT(tipo) {
   var nombre = nombreArchivoTXT(tipo);
   var blob = new Blob(['\ufeff' + contenido], { type: 'text/plain;charset=utf-8' });
   var archivo = new File([blob], nombre, { type: 'text/plain' });
-  // iPhone: compartir a Archivos / WhatsApp / Correo, funciona sin internet
   if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
     navigator.share({ files: [archivo], title: 'Ventas J&J', text: 'Ventas J&J - ' + ventas.length + ' ventas' }).then(function() {
       marcarExportacion();
     }).catch(function() { descargarArchivo(blob, nombre); });
   } else if (navigator.share) {
-    navigator.share({ title: 'Ventas J&J', text: contenido }).catch(function() { descargarArchivo(blob, nombre); });
+    navigator.share({ title: 'Ventas J&J', text: contenido }).then(function() {
+      marcarExportacion();
+    }).catch(function() { descargarArchivo(blob, nombre); });
   } else {
     descargarArchivo(blob, nombre);
   }
@@ -347,7 +432,8 @@ function marcarExportacion() {
     localStorage.setItem('jyj_ultima_exportacion_texto', new Date().toLocaleString('es-MX'));
   } catch (e) {}
   actualizarTextoExportacion();
-  mostrarToast('Exportado. Revisa Archivos o WhatsApp.', false);
+  actualizarIndicadorSync();
+  mostrarToast('Respaldo listo. Revisa Archivos o WhatsApp.', false);
 }
 function actualizarTextoExportacion() {
   var el = document.getElementById('texto-ultima-exportacion');
@@ -374,6 +460,7 @@ function mostrarListaVentas() {
   document.getElementById('turno-dinero').innerText = '$' + dineroEfectivo.toFixed(2);
   document.getElementById('turno-otros').innerText = '$' + dineroOtros.toFixed(2) + ' en transferencia / tarjeta';
   actualizarTextoExportacion();
+  actualizarIndicadorSync();
   if (ventasAct.length === 0) {
     contenedor.innerHTML = '<p style="text-align:center; margin-top:30px; color:var(--gris);">Caja limpia. No hay ventas nuevas.</p>';
     return;
@@ -557,13 +644,209 @@ function restaurarVenta(id) {
   }
 }
 
-// ================= ANALÍTICAS + BI BÁSICO =================
+// ================= CONFIGURACIÓN FINANCIERA (COSTOS) =================
+function abrirModalCostos() {
+  document.getElementById('input-costos-fijos').value = configFinanciera.costosFijos || '';
+  document.getElementById('input-costo-pieza').value = configFinanciera.costoPieza || '';
+  document.getElementById('ventana-costos').classList.remove('hidden');
+}
+function cerrarModalCostos() {
+  document.getElementById('ventana-costos').classList.add('hidden');
+}
+function guardarConfigFinanciera() {
+  var fijos = parseFloat(document.getElementById('input-costos-fijos').value) || 0;
+  var costoP = parseFloat(document.getElementById('input-costo-pieza').value) || 0;
+  if (fijos < 0 || costoP < 0) { alert('Ingresa valores válidos mayores o iguales a 0.'); return; }
+  configFinanciera = { costosFijos: fijos, costoPieza: costoP };
+  guardarTodo();
+  cerrarModalCostos();
+  generarAnaliticas();
+  mostrarToast('Costos guardados para análisis.', false);
+}
+
+// ================= ANALÍTICAS + PREDICCIÓN + EQUILIBRIO + PARETO =================
 function cambiarFiltroTiempo(filtro, evento) {
   filtroAnalitica = filtro;
   document.querySelectorAll('.btn-tiempo').forEach(function(btn) { btn.classList.remove('activo'); });
   evento.target.classList.add('activo');
   generarAnaliticas();
 }
+
+function calcularPrediccionYRunRate() {
+  var elMonto = document.getElementById('run-rate-monto');
+  var elDetalle = document.getElementById('run-rate-detalle');
+  var elHoy = document.getElementById('pronostico-hoy');
+  var elSemana = document.getElementById('pronostico-semana');
+  var elNota = document.getElementById('pronostico-nota');
+  if (!elMonto) return { proyeccionMes: 0, acumuladoMes: 0 };
+
+  var activas = historialVentas.filter(function(v) { return v.estado !== 'anulada'; });
+  var hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+
+  var ventasMes = activas.filter(function(v) { return estaEnRango(v.fecha, 'mes'); });
+  var acumuladoMes = ventasMes.reduce(function(sum, v) { return sum + (v.totalDinero || 0); }, 0);
+  var diasTranscurridos = Math.max(1, hoy.getDate());
+  var diasTotalesMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+  var promedioDiario = acumuladoMes / diasTranscurridos;
+  var proyeccionMes = promedioDiario * diasTotalesMes;
+
+  elMonto.innerText = '$' + proyeccionMes.toFixed(2);
+  if (acumuladoMes === 0) {
+    elDetalle.innerText = 'Sin ventas registradas en lo que va del mes';
+  } else {
+    elDetalle.innerText = 'Ritmo: $' + promedioDiario.toFixed(2) + '/día · Día ' + diasTranscurridos + ' de ' + diasTotalesMes + ' ($' + acumuladoMes.toFixed(2) + ' acumulados)';
+  }
+
+  var totalesPorFecha = {};
+  activas.forEach(function(v) {
+    var k = claveDiaLocal(v.fecha);
+    totalesPorFecha[k] = (totalesPorFecha[k] || 0) + (v.totalDinero || 0);
+  });
+
+  var sumaPorDiaSemana = [0, 0, 0, 0, 0, 0, 0];
+  var conteoPorDiaSemana = [0, 0, 0, 0, 0, 0, 0];
+  for (var i = 1; i <= 28; i++) {
+    var d = new Date(hoy);
+    d.setDate(hoy.getDate() - i);
+    var k = claveDiaLocal(d);
+    var dow = d.getDay();
+    sumaPorDiaSemana[dow] += (totalesPorFecha[k] || 0);
+    conteoPorDiaSemana[dow] += 1;
+  }
+
+  var promedioPorDiaSemana = sumaPorDiaSemana.map(function(s, idx) {
+    return conteoPorDiaSemana[idx] > 0 ? s / conteoPorDiaSemana[idx] : 0;
+  });
+
+  var vendidoHoy = totalesPorFecha[claveDiaLocal(hoy)] || 0;
+  var esperadoHoy = promedioPorDiaSemana[hoy.getDay()];
+  var pronostico7Dias = 0;
+  for (var h = 0; h < 7; h++) {
+    var df = new Date(hoy);
+    df.setDate(hoy.getDate() + h);
+    pronostico7Dias += promedioPorDiaSemana[df.getDay()];
+  }
+
+  var nombresDias = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+  elHoy.innerText = '$' + vendidoHoy.toFixed(0) + ' / $' + esperadoHoy.toFixed(0);
+  elSemana.innerText = '$' + pronostico7Dias.toFixed(2);
+  elNota.innerText = 'Comparando hoy contra el promedio de tus últimos 4 ' + nombresDias[hoy.getDay()] + ' (incluye días en $0).';
+
+  return { proyeccionMes: proyeccionMes, acumuladoMes: acumuladoMes, ventasMes: ventasMes };
+}
+
+function calcularPuntoEquilibrio(datosMes) {
+  var elEstado = document.getElementById('pe-estado');
+  var elBarra = document.getElementById('pe-barra');
+  var elPct = document.getElementById('pe-porcentaje');
+  var elDetalle = document.getElementById('pe-detalle');
+  if (!elEstado) return;
+
+  var fijos = configFinanciera.costosFijos || 0;
+  var costoP = configFinanciera.costoPieza || 0;
+
+  if (fijos <= 0 || costoP <= 0) {
+    elEstado.innerText = 'Configura tus costos para ver tu punto de equilibrio';
+    elBarra.style.width = '0%';
+    elPct.innerText = '0%';
+    elDetalle.innerText = 'Toca "Configurar" para ingresar renta/gastos fijos y costo por playera.';
+    return;
+  }
+
+  var ventasMes = datosMes.ventasMes || [];
+  var acumulado = datosMes.acumuladoMes || 0;
+  var piezasMes = ventasMes.reduce(function(s, v) { return s + (v.cantidad || 0); }, 0);
+
+  if (acumulado <= 0 || piezasMes <= 0) {
+    elEstado.innerText = 'Registra ventas este mes para calcular tu margen';
+    elBarra.style.width = '0%';
+    elPct.innerText = '0%';
+    elDetalle.innerText = 'Costos fijos configurados: $' + fijos.toFixed(2) + ' · Costo por pieza: $' + costoP.toFixed(2);
+    return;
+  }
+
+  var costoVariablesMes = piezasMes * costoP;
+  var margenPonderado = (acumulado - costoVariablesMes) / acumulado;
+
+  if (margenPonderado <= 0) {
+    elEstado.style.color = 'var(--rojo)';
+    elEstado.innerText = 'Alerta: margen negativo o cero';
+    elBarra.style.width = '0%';
+    elPct.innerText = '0%';
+    elDetalle.innerText = 'Tu precio promedio ($' + (acumulado / piezasMes).toFixed(2) + ') no supera tu costo ($' + costoP.toFixed(2) + ').';
+    return;
+  }
+
+  var puntoEquilibrio = fijos / margenPonderado;
+  var cobertura = (acumulado / puntoEquilibrio) * 100;
+  var falta = Math.max(0, puntoEquilibrio - acumulado);
+
+  elBarra.style.width = Math.min(100, cobertura).toFixed(1) + '%';
+  elPct.innerText = cobertura.toFixed(0) + '%';
+
+  if (cobertura >= 100) {
+    elEstado.style.color = 'var(--verde)';
+    elBarra.style.backgroundColor = '#d4f5dd';
+    var utilidadNetaEst = (acumulado - costoVariablesMes) - fijos;
+    elEstado.innerText = '¡Punto de equilibrio superado!';
+    elDetalle.innerText = 'Margen real: ' + (margenPonderado * 100).toFixed(1) + '% · Equilibrio: $' + puntoEquilibrio.toFixed(0) + ' · Utilidad neta actual: $' + utilidadNetaEst.toFixed(2);
+  } else {
+    elEstado.style.color = cobertura >= 60 ? 'var(--azul-ios)' : 'var(--naranja)';
+    elBarra.style.backgroundColor = 'var(--azul-claro)';
+    elEstado.innerText = 'Faltan $' + falta.toFixed(0) + ' para cubrir gastos';
+    elDetalle.innerText = 'Meta equilibrio: $' + puntoEquilibrio.toFixed(0) + ' (margen ' + (margenPonderado * 100).toFixed(1) + '%) · Run Rate proyecta $' + datosMes.proyeccionMes.toFixed(0);
+  }
+}
+
+function calcularPareto8020() {
+  var cont = document.getElementById('grafica-pareto');
+  if (!cont) return;
+  cont.innerHTML = '';
+
+  var hoy = new Date();
+  var hace90 = new Date(hoy);
+  hace90.setDate(hoy.getDate() - 90);
+  var ventas90 = historialVentas.filter(function(v) {
+    return v.estado !== 'anulada' && new Date(v.fecha) >= hace90;
+  });
+
+  if (ventas90.length === 0) {
+    cont.innerHTML = '<p class="ayuda">Sin historial suficiente (últimos 90 días).</p>';
+    return;
+  }
+
+  var porProducto = {};
+  var totalIngresos = 0;
+  ventas90.forEach(function(v) {
+    var clave = v.manga + ' ' + v.estilo + ' T.' + v.talla;
+    if (!porProducto[clave]) porProducto[clave] = { dinero: 0, piezas: 0 };
+    porProducto[clave].dinero += (v.totalDinero || 0);
+    porProducto[clave].piezas += (v.cantidad || 0);
+    totalIngresos += (v.totalDinero || 0);
+  });
+
+  var ordenados = Object.keys(porProducto).map(function(k) {
+    return { nombre: k, dinero: porProducto[k].dinero, piezas: porProducto[k].piezas };
+  }).sort(function(a, b) { return b.dinero - a.dinero; });
+
+  var acumulado = 0;
+  var maxDinero = ordenados[0] ? ordenados[0].dinero : 1;
+  var mostrados = 0;
+
+  ordenados.forEach(function(item) {
+    var pctPrevio = totalIngresos > 0 ? (acumulado / totalIngresos) * 100 : 0;
+    acumulado += item.dinero;
+    var esClaseA = pctPrevio < 80;
+    if (esClaseA && mostrados < 5) {
+      mostrados++;
+      var ancho = (item.dinero / maxDinero) * 100;
+      var aporte = totalIngresos > 0 ? ((item.dinero / totalIngresos) * 100).toFixed(0) : 0;
+      cont.innerHTML += '<div class="barra-talla-fila"><span class="etiqueta-talla" style="width: 135px; font-size: 0.8rem;">' + item.nombre + '</span><div class="contenedor-barra-talla"><div class="relleno-talla" style="width:' + ancho + '%"></div><span class="numero-talla" style="font-size: 0.78rem;">$' + item.dinero.toFixed(0) + ' (' + aporte + '%)</span></div></div>';
+    }
+  });
+}
+
 function generarAnaliticas() {
   let granTotalDinero = 0;
   let granTotalPiezas = 0;
@@ -571,7 +854,7 @@ function generarAnaliticas() {
   let stats = {
     mangaCorta: 0, mangaLarga: 0, lisa: 0, combinada: 0,
     tallas: { '34':0, '36':0, '38':0, '40':0, 'XL':0, 'XG':0, 'Unitalla':0 },
-    ventasPorDia: {}, porProducto: {}, porCliente: {}, porPago: {}
+    porProducto: {}, porCliente: {}, porPago: {}
   };
   const ventasFiltradas = historialVentas.filter(function(v) { return v.estado !== 'anulada' && estaEnRango(v.fecha, filtroAnalitica); });
   ventasFiltradas.forEach(function(venta) {
@@ -588,19 +871,21 @@ function generarAnaliticas() {
     stats.porCliente[venta.cliente] = (stats.porCliente[venta.cliente] || 0) + venta.totalDinero;
     var pago = venta.metodoPago || 'Efectivo';
     stats.porPago[pago] = (stats.porPago[pago] || 0) + venta.totalDinero;
-    const fechaCorta = new Date(venta.fecha).toLocaleDateString('es-MX', {day: 'numeric', month: 'short'});
-    if(!stats.ventasPorDia[fechaCorta]) stats.ventasPorDia[fechaCorta] = 0;
-    stats.ventasPorDia[fechaCorta] += venta.cantidad;
   });
+
   document.getElementById('corte-dinero').innerText = '$' + granTotalDinero.toFixed(2);
   document.getElementById('corte-piezas').innerText = granTotalPiezas;
   document.getElementById('corte-ticket').innerText = numVentas > 0 ? '$' + (granTotalDinero / numVentas).toFixed(2) : '$0';
-  // Mejor producto y mejor cliente
+
+  var datosMes = calcularPrediccionYRunRate();
+  calcularPuntoEquilibrio(datosMes);
+  calcularPareto8020();
+
   var mejorProd = Object.keys(stats.porProducto).sort(function(a,b) { return stats.porProducto[b] - stats.porProducto[a]; })[0];
-  document.getElementById('mejor-producto').innerText = mejorProd ? '' + mejorProd + ' — ' + stats.porProducto[mejorProd] + ' pzs' : 'Sin datos';
+  document.getElementById('mejor-producto').innerText = mejorProd ? mejorProd + ' — ' + stats.porProducto[mejorProd] + ' pzs' : 'Sin datos';
   var mejorCli = Object.keys(stats.porCliente).sort(function(a,b) { return stats.porCliente[b] - stats.porCliente[a]; })[0];
   document.getElementById('mejor-cliente').innerText = mejorCli ? 'Mejor cliente: ' + mejorCli + ' — $' + stats.porCliente[mejorCli].toFixed(2) : 'Sin datos';
-  // Pagos
+
   var contPagos = document.getElementById('grafica-pagos');
   contPagos.innerHTML = '';
   var maxPago = Math.max.apply(null, Object.values(stats.porPago).concat([1]));
@@ -609,27 +894,35 @@ function generarAnaliticas() {
     contPagos.innerHTML += '<div class="barra-talla-fila"><span class="etiqueta-talla" style="width:110px">' + pago + '</span><div class="contenedor-barra-talla"><div class="relleno-talla" style="width:' + pct + '%"></div><span class="numero-talla">$' + stats.porPago[pago].toFixed(2) + '</span></div></div>';
   });
   if (Object.keys(stats.porPago).length === 0) contPagos.innerHTML = '<p style="color:var(--gris)">Sin datos</p>';
-  // Tendencia - ordenada por fecha real usando la primera aparición ordenada
+
   const contenedorTendencia = document.getElementById('grafica-tendencia');
   contenedorTendencia.innerHTML = '';
-  const dias = Object.keys(stats.ventasPorDia);
-  if(dias.length === 0) {
-    contenedorTendencia.innerHTML = '<p style="color:var(--gris); width:100%; text-align:center;">Sin datos para graficar</p>';
-  } else {
-    const diasMostrar = dias.slice(-6);
-    let maxPiezasDia = Math.max.apply(null, Object.values(stats.ventasPorDia));
-    if(maxPiezasDia === 0) maxPiezasDia = 1;
-    diasMostrar.forEach(function(dia) {
-      const cant = stats.ventasPorDia[dia];
-      const heightPorcentaje = (cant / maxPiezasDia) * 100;
-      contenedorTendencia.innerHTML += `
-        <div class="columna-tendencia">
-          <span style="font-size:0.75rem; color:var(--azul-ios); font-weight:bold; margin-bottom:2px;">${cant}</span>
-          <div class="barra-vertical" style="height: ${heightPorcentaje}%;"></div>
-          <span class="etiqueta-tiempo">${dia.split(' ')[0]}</span>
-        </div>`;
-    });
+  var piezasPorFecha = {};
+  historialVentas.filter(function(v) { return v.estado !== 'anulada'; }).forEach(function(v) {
+    var k = claveDiaLocal(v.fecha);
+    piezasPorFecha[k] = (piezasPorFecha[k] || 0) + (v.cantidad || 0);
+  });
+  var hoyCal = new Date();
+  var ultimos6 = [];
+  var maxPiezasDia = 1;
+  for (var i = 5; i >= 0; i--) {
+    var d = new Date(hoyCal);
+    d.setDate(hoyCal.getDate() - i);
+    var k = claveDiaLocal(d);
+    var cant = piezasPorFecha[k] || 0;
+    if (cant > maxPiezasDia) maxPiezasDia = cant;
+    ultimos6.push({ etiqueta: d.getDate() + '/' + (d.getMonth() + 1), cant: cant });
   }
+  ultimos6.forEach(function(item) {
+    var heightPorcentaje = (item.cant / maxPiezasDia) * 100;
+    contenedorTendencia.innerHTML += `
+      <div class="columna-tendencia">
+        <span style="font-size:0.75rem; color:var(--azul-ios); font-weight:bold; margin-bottom:2px;">${item.cant}</span>
+        <div class="barra-vertical" style="height: ${heightPorcentaje}%;"></div>
+        <span class="etiqueta-tiempo">${item.etiqueta}</span>
+      </div>`;
+  });
+
   let totalMangas = stats.mangaCorta + stats.mangaLarga || 1;
   document.getElementById('stat-corta').innerText = stats.mangaCorta;
   document.getElementById('stat-larga').innerText = stats.mangaLarga;
