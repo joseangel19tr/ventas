@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jyj-pos-v4';
+const CACHE_NAME = 'jyj-pos-v5';
 const urlsToCache = [
   './',
   './index.html',
