@@ -42,7 +42,7 @@
       </div>
 
       <div class="seccion">
-        <label>1. Cliente (Opcional)</label>
+        <label for="input-cliente">1. Cliente (Opcional)</label>
         <input type="text" id="input-cliente" class="input-gigante" placeholder="Ej. Público General..." list="lista-clientes" oninput="buscarPrecioCliente()" autocomplete="off">
         <datalist id="lista-clientes"></datalist>
       </div>
@@ -76,7 +76,7 @@
       </div>
 
       <div class="seccion">
-        <label>5. ¿Cuántas piezas?</label>
+        <label for="input-cantidad">5. ¿Cuántas piezas?</label>
         <div class="control-cantidad">
           <button class="btn-cant" onclick="cambiarCantidadBoton(-1)">-</button>
           <input type="number" id="input-cantidad" value="1" inputmode="numeric" oninput="recalcularDesdeUnitario()">
@@ -94,14 +94,14 @@
 
       <div class="seccion seccion-doble">
         <div class="caja-precio">
-          <label style="font-size: 0.9rem;">Precio x Pieza</label>
+          <label for="input-precio" style="font-size: 0.9rem;">Precio x Pieza</label>
           <div class="input-precio-contenedor mini">
             <span class="simbolo-peso">$</span>
             <input type="number" id="input-precio" placeholder="0" inputmode="decimal" oninput="recalcularDesdeUnitario()">
           </div>
         </div>
         <div class="caja-precio">
-          <label style="font-size: 0.9rem; color: var(--verde);">Total a Cobrar</label>
+          <label for="input-total" style="font-size: 0.9rem; color: var(--verde);">Total a Cobrar</label>
           <div class="input-precio-contenedor mini">
             <span class="simbolo-peso" style="color: var(--verde);">$</span>
             <input type="number" id="input-total" placeholder="0" inputmode="decimal" style="color: var(--verde);" oninput="recalcularDesdeTotal()">
@@ -124,7 +124,7 @@
         <div>
           <span style="color: var(--gris); font-size: 0.9rem; display: block;">Efectivo en Caja</span>
           <strong style="font-size: 1.8rem; color: var(--verde);" id="turno-dinero">$0</strong>
-          <span style="color: var(--gris); font-size: 0.85rem; display: block;" id="turno-otros">$0 en transferencia / tarjeta</span>
+          <span style="color: var(--gris); font-size: 0.85rem; display: block;" id="turno-otros">$0 en transferencia</span>
         </div>
         <button class="btn-corte" onclick="abrirModalCorte()">Hacer corte</button>
       </div>
@@ -144,22 +144,22 @@
     </div>
   </div>
 
-  <!-- PANTALLA 3: HISTORIAL / CRUD -->
+  <!-- PANTALLA 3: HISTORIAL / CRUD / RESPALDO -->
   <div id="pantalla-historial" class="pantalla hidden">
     <header>
       <h1>Historial de Ventas</h1>
     </header>
     <div class="contenedor-principal">
       <div class="seccion">
-        <input type="text" id="input-buscar" class="input-gigante" placeholder="Buscar cliente, talla o producto..." oninput="mostrarHistorial()">
+        <input type="text" id="input-buscar" class="input-gigante" aria-label="Buscar cliente, talla o producto" placeholder="Buscar cliente, talla o producto..." oninput="mostrarHistorial()">
       </div>
       <div class="fila-botones">
-        <select id="filtro-estado" class="select-filtro" onchange="mostrarHistorial()">
+        <select id="filtro-estado" class="select-filtro" aria-label="Filtrar por estado" onchange="mostrarHistorial()">
           <option value="todas">Todas</option>
           <option value="activa" selected>Activas</option>
           <option value="anulada">Anuladas</option>
         </select>
-        <select id="filtro-pago" class="select-filtro" onchange="mostrarHistorial()">
+        <select id="filtro-pago" class="select-filtro" aria-label="Filtrar por método de pago" onchange="mostrarHistorial()">
           <option value="todos">Todos los pagos</option>
           <option value="Efectivo">Efectivo</option>
           <option value="Transferencia">Transferencia</option>
@@ -168,6 +168,27 @@
       </div>
       <p class="ayuda" id="texto-historial-total"></p>
       <div id="contenedor-historial"></div>
+
+      <!-- SECCIÓN DE RESPALDO, CARGA DE DATOS Y NUBE -->
+      <div class="panel-analitico" style="margin-top: 25px;">
+        <h3>Respaldo y Cambio de Teléfono</h3>
+        <p class="ayuda" style="margin-top: 0; margin-bottom: 12px;">Descarga una copia completa (.json) o carga un archivo (.json o .txt) sin duplicar ventas.</p>
+        <div class="fila-botones">
+          <button class="btn-secundario" onclick="exportarRespaldoJSON()">Descargar copia (.json)</button>
+          <button class="btn-secundario" onclick="document.getElementById('input-importar').click()">Cargar archivo</button>
+          <input type="file" id="input-importar" accept=".json,.txt" class="hidden" aria-label="Seleccionar archivo de respaldo" onchange="importarRespaldo(event)">
+        </div>
+
+        <div style="border-top: 1px solid #eee; margin-top: 14px; padding-top: 14px;">
+          <label for="input-sync-url" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Subida en línea opcional (Google Sheets / API):</label>
+          <input type="url" id="input-sync-url" class="select-filtro ancho" placeholder="Pega aquí la URL de tu Google Apps Script..." style="margin-bottom: 10px;">
+          <div class="fila-botones" style="margin-bottom: 0;">
+            <button class="btn-secundario" onclick="guardarSyncUrl()">Guardar URL</button>
+            <button class="btn-secundario" onclick="void subirNube(true)">Subir pendientes</button>
+          </div>
+          <p class="ayuda" id="texto-nube-estado" style="margin-top: 8px;">Sin URL configurada (trabajando solo local).</p>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -274,17 +295,17 @@
     </div>
   </div>
 
-  <!-- MODAL CONFIGURAR COSTOS (PUNTO DE EQUILIBRIO) -->
+  <!-- MODAL CONFIGURAR COSTOS -->
   <div id="ventana-costos" class="pantalla-flotante hidden">
     <div class="tarjeta-flotante">
       <h2 style="margin-bottom: 8px; color: var(--azul-ios);">Costos del Negocio</h2>
       <p class="ayuda" style="margin-bottom: 18px;">Se guardan en tu teléfono para calcular tu margen real y punto de equilibrio mensual.</p>
       <div class="seccion">
-        <label>Costos fijos mensuales ($):</label>
+        <label for="input-costos-fijos">Costos fijos mensuales ($):</label>
         <input type="number" id="input-costos-fijos" class="input-gigante" placeholder="Ej. 5000 (renta, luz, internet)" inputmode="decimal">
       </div>
       <div class="seccion">
-        <label>Costo promedio por playera ($):</label>
+        <label for="input-costo-pieza">Costo promedio por playera ($):</label>
         <input type="number" id="input-costo-pieza" class="input-gigante" placeholder="Ej. 65" inputmode="decimal">
       </div>
       <button class="btn-vender" style="margin-bottom: 10px; background-color: var(--azul-ios); box-shadow: 0 4px 15px rgba(0, 122, 255, 0.3);" onclick="guardarConfigFinanciera()">Guardar costos</button>
@@ -298,7 +319,7 @@
       <h2 style="margin-bottom: 10px;">Corregir Venta</h2>
       <p id="texto-editar-info" style="color: var(--gris); margin-bottom: 20px;"></p>
       <div class="seccion">
-        <label>Cliente:</label>
+        <label for="input-cliente-edicion">Cliente:</label>
         <input type="text" id="input-cliente-edicion" class="input-gigante">
       </div>
       <div class="seccion">
@@ -327,7 +348,7 @@
         </div>
       </div>
       <div class="seccion">
-        <label>Piezas correctas:</label>
+        <label for="input-cantidad-edicion">Piezas correctas:</label>
         <div class="control-cantidad">
           <button class="btn-cant" onclick="cambiarCantidadEdicion(-1)">-</button>
           <input type="number" id="input-cantidad-edicion" inputmode="numeric">
@@ -335,7 +356,7 @@
         </div>
       </div>
       <div class="seccion">
-        <label>Precio correcto por pieza:</label>
+        <label for="input-precio-edicion">Precio correcto por pieza:</label>
         <div class="input-precio-contenedor mini">
           <span class="simbolo-peso">$</span>
           <input type="number" id="input-precio-edicion" inputmode="decimal">
@@ -346,7 +367,6 @@
         <div class="grupo-botones" id="grupo-pago-edicion">
           <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Efectivo',event)">Efectivo</button>
           <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Transferencia',event)">Transferencia</button>
-          <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Tarjeta',event)">Tarjeta</button>
         </div>
       </div>
       <button class="btn-vender" style="margin-bottom: 10px;" onclick="guardarCorreccion()">Guardar cambios</button>
@@ -361,7 +381,7 @@
       <p id="texto-anular-info" style="color: var(--gris); margin-bottom: 15px;"></p>
       <p style="margin-bottom: 15px; font-size: 0.95rem;">No se borra. Queda guardada como anulada para que el corte y el BI cuadren.</p>
       <div class="seccion">
-        <label>Motivo:</label>
+        <label for="input-motivo-anular">Motivo:</label>
         <select id="input-motivo-anular" class="select-filtro ancho">
           <option value="Error de cobro">Error de cobro</option>
           <option value="Error de producto">Error de producto</option>
@@ -390,7 +410,7 @@
           <span id="resumen-corte-piezas" style="color: var(--texto);">0</span>
         </div>
         <div class="dato-pequeno">
-          <span>Transferencia / tarjeta:</span>
+          <span>Transferencia :</span>
           <span id="resumen-corte-otros" style="color: var(--texto);">$0</span>
         </div>
       </div>

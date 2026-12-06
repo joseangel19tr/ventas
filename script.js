@@ -47,7 +47,7 @@ function idbPoner(store, valor) {
       tx.oncomplete = function() { res(); };
       tx.onerror = function() { res(); };
     });
-  });
+  }).catch(function() {});
 }
 function idbBorrar(store, key) {
   return abrirDB().then(function(db) {
@@ -58,7 +58,7 @@ function idbBorrar(store, key) {
       tx.oncomplete = function() { res(); };
       tx.onerror = function() { res(); };
     });
-  });
+  }).catch(function() {});
 }
 function idbLeerTodo(store) {
   return abrirDB().then(function(db) {
@@ -69,7 +69,7 @@ function idbLeerTodo(store) {
       req.onsuccess = function() { res(req.result || []); };
       req.onerror = function() { res(null); };
     });
-  });
+  }).catch(function() { return null; });
 }
 function guardarLocalStorage() {
   try {
@@ -81,9 +81,9 @@ function guardarLocalStorage() {
 }
 function guardarTodo() {
   guardarLocalStorage();
-  historialVentas.forEach(function(v) { idbPoner('ventas', v); });
-  idbPoner('meta', { clave: 'clientes', valor: clientesGuardados });
-  idbPoner('meta', { clave: 'finanzas', valor: configFinanciera });
+  historialVentas.forEach(function(v) { void idbPoner('ventas', v); });
+  void idbPoner('meta', { clave: 'clientes', valor: clientesGuardados });
+  void idbPoner('meta', { clave: 'finanzas', valor: configFinanciera });
   actualizarIndicadorSync();
 }
 function cargarDatosIniciales() {
@@ -103,7 +103,7 @@ function cargarDatosIniciales() {
       historialVentas = idbVentas;
     } else if (lsVentas.length > 0) {
       historialVentas = lsVentas;
-      historialVentas.forEach(function(v) { idbPoner('ventas', v); });
+      historialVentas.forEach(function(v) { void idbPoner('ventas', v); });
     } else {
       historialVentas = [];
     }
@@ -125,11 +125,12 @@ function cargarDatosIniciales() {
       if (!v.syncStatus) { v.syncStatus = 'pendiente'; huboMigracion = true; }
     });
     if (huboMigracion) guardarTodo();
+    clientesGuardados = clientesGuardados || {};
     cargarClientes();
     actualizarTextoExportacion();
     actualizarIndicadorSync();
-    if (syncUrl && navigator.onLine) subirNube(false);
-  });
+    if (syncUrl && navigator.onLine) void subirNube(false);
+  }).catch(function() {});
 }
 
 // ================= UTILIDADES DE FECHA =================
@@ -222,7 +223,7 @@ function guardarSyncUrl() {
   guardarLocalStorage();
   actualizarIndicadorSync();
   mostrarToast(syncUrl ? 'URL guardada. Intentando subir...' : 'URL eliminada (modo solo local).', false);
-  if (syncUrl && navigator.onLine) subirNube(true);
+  if (syncUrl && navigator.onLine) void subirNube(true);
 }
 async function subirNube(manual) {
   if (!syncUrl) {
@@ -251,7 +252,7 @@ async function subirNube(manual) {
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     pendientes.forEach(function(v) {
       v.syncStatus = 'sincronizado';
-      idbPoner('ventas', v);
+      void idbPoner('ventas', v);
     });
     guardarLocalStorage();
     if (manual) mostrarToast('Subidas ' + pendientes.length + ' ventas a la nube.', false);
@@ -266,7 +267,7 @@ async function subirNube(manual) {
 window.addEventListener('online', function() {
   actualizarIndicadorSync();
   if (syncUrl) {
-    subirNube(false);
+    void subirNube(false);
   } else {
     var nuevas = ventasParaExportar('nuevas').length;
     if (nuevas > 0) mostrarToast('Conexión recuperada: ' + nuevas + ' ventas listas para respaldar', false);
@@ -276,7 +277,7 @@ window.addEventListener('offline', actualizarIndicadorSync);
 document.addEventListener('visibilitychange', function() {
   if (document.visibilityState === 'visible') {
     actualizarIndicadorSync();
-    if (syncUrl && navigator.onLine) subirNube(false);
+    if (syncUrl && navigator.onLine) void subirNube(false);
   }
 });
 
@@ -334,7 +335,6 @@ function importarRespaldo(evento) {
           configFinanciera = data.finanzas;
         }
       } else {
-        // Importar desde .txt delimitado por ;
         var lineas = contenido.replace(/^\ufeff/, '').split(/\r?\n/);
         var existentesFirma = {};
         historialVentas.forEach(function(v) {
@@ -407,7 +407,7 @@ function deshacerUltimaVenta() {
     var venta = historialVentas[idx];
     historialVentas.splice(idx, 1);
     guardarLocalStorage();
-    idbBorrar('ventas', venta.id);
+    void idbBorrar('ventas', venta.id);
     actualizarIndicadorSync();
     ultimaVentaId = null;
     document.getElementById('toast').classList.add('hidden');
@@ -528,7 +528,7 @@ function registrarVenta() {
   historialVentas.push(nuevaVenta);
   ultimaVentaId = nuevaVenta.id;
   guardarTodo();
-  if (syncUrl && navigator.onLine) subirNube(false);
+  if (syncUrl && navigator.onLine) void subirNube(false);
   document.getElementById('input-cliente').value = '';
   document.getElementById('input-precio').value = '';
   document.getElementById('input-total').value = '';
@@ -686,7 +686,7 @@ function cerrarModalCorte() { document.getElementById('ventana-corte').classList
 function confirmarCorte() {
   historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') { v.corteHecho = true; v.syncStatus = 'pendiente'; } });
   guardarTodo();
-  if (syncUrl && navigator.onLine) subirNube(false);
+  if (syncUrl && navigator.onLine) void subirNube(false);
   cerrarModalCorte();
   mostrarListaVentas();
   alert("Cierre de turno exitoso. La caja está en $0.");
@@ -698,7 +698,7 @@ function cerrarDiaYExportar() {
     exportarTXT('hoy');
     historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') { v.corteHecho = true; v.syncStatus = 'pendiente'; } });
     guardarTodo();
-    if (syncUrl && navigator.onLine) subirNube(false);
+    if (syncUrl && navigator.onLine) void subirNube(false);
     mostrarListaVentas();
   }
 }
@@ -803,7 +803,7 @@ function guardarCorreccion() {
       syncStatus: 'pendiente'
     });
     guardarTodo();
-    if (syncUrl && navigator.onLine) subirNube(false);
+    if (syncUrl && navigator.onLine) void subirNube(false);
   }
   cerrarEdicion(); mostrarListaVentas(); mostrarHistorial();
   mostrarToast('Venta corregida', false);
@@ -827,7 +827,7 @@ function confirmarAnular() {
     historialVentas[idx].anuladaEn = obtenerFechaLocal();
     historialVentas[idx].syncStatus = 'pendiente';
     guardarTodo();
-    if (syncUrl && navigator.onLine) subirNube(false);
+    if (syncUrl && navigator.onLine) void subirNube(false);
   }
   cerrarAnular(); mostrarListaVentas(); mostrarHistorial();
   mostrarToast('Venta anulada. Queda en historial.', false);
@@ -839,7 +839,7 @@ function restaurarVenta(id) {
     delete historialVentas[idx].motivoAnulacion;
     historialVentas[idx].syncStatus = 'pendiente';
     guardarTodo();
-    if (syncUrl && navigator.onLine) subirNube(false);
+    if (syncUrl && navigator.onLine) void subirNube(false);
     mostrarListaVentas(); mostrarHistorial();
   }
 }
@@ -1168,4 +1168,4 @@ function cambiarPantalla(pantalla) {
 }
 
 // Inicio
-cargarDatosIniciales();
+void cargarDatosIniciales();
