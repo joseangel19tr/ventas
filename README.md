@@ -23,7 +23,7 @@ Extra: al registrar sale un aviso 5 segundos con Deshacer.
 - Al abrir, migra automáticamente los datos (`ventasPlayerasV3`).
 - Banner: "Sin internet — guardando en el teléfono" cuando no hay red.
 - Service Worker v2 con rutas relativas `./`, cachea index, css, js, manifest e iconn Limpia caché viejo al activar
-- Manifest corregido: iconos 192 y 512, scope `./`, start_url `./index.html`.
+- Se le agregó pequeño back para recuperar los datos en cambios de dispositivos 
 
 ### 4. Método de pago y caja
 - Caja ahora separa Efectivo en caja vs Transferencia/Tarjeta. El corte muestra ambos, pero solo pide retirar el efectivo.

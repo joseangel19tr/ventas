@@ -1,6 +1,8 @@
 let historialVentas = [];
 let clientesGuardados = {};
 let configFinanciera = { costosFijos: 0, costoPieza: 0 };
+let syncUrl = '';
+let subiendoNube = false;
 let ventaActual = { manga: '', estilo: '', talla: '', metodoPago: 'Efectivo' };
 let ventaEditando = { manga: '', estilo: '', talla: '', metodoPago: 'Efectivo' };
 let idVentaEditando = null;
@@ -74,6 +76,7 @@ function guardarLocalStorage() {
     localStorage.setItem('ventasPlayerasV3', JSON.stringify(historialVentas));
     localStorage.setItem('directorioClientesV3', JSON.stringify(clientesGuardados));
     localStorage.setItem('jyj_config_financiera', JSON.stringify(configFinanciera));
+    localStorage.setItem('jyj_sync_url', syncUrl || '');
   } catch (e) {}
 }
 function guardarTodo() {
@@ -91,6 +94,7 @@ function cargarDatosIniciales() {
     lsVentas = JSON.parse(localStorage.getItem('ventasPlayerasV3')) || [];
     lsClientes = JSON.parse(localStorage.getItem('directorioClientesV3')) || {};
     lsFinanzas = JSON.parse(localStorage.getItem('jyj_config_financiera')) || { costosFijos: 0, costoPieza: 0 };
+    syncUrl = localStorage.getItem('jyj_sync_url') || '';
   } catch (e) {}
   return Promise.all([idbLeerTodo('ventas'), idbLeerTodo('meta')]).then(function(resultados) {
     var idbVentas = resultados[0];
@@ -105,6 +109,12 @@ function cargarDatosIniciales() {
     }
     var metaFin = idbMeta.find(function(m) { return m.clave === 'finanzas'; });
     configFinanciera = (metaFin && metaFin.valor) ? metaFin.valor : lsFinanzas;
+    var metaCli = idbMeta.find(function(m) { return m.clave === 'clientes'; });
+    if (metaCli && metaCli.valor && Object.keys(lsClientes).length === 0) {
+      clientesGuardados = metaCli.valor;
+    } else {
+      clientesGuardados = lsClientes;
+    }
 
     var huboMigracion = false;
     historialVentas.forEach(function(v) {
@@ -112,12 +122,13 @@ function cargarDatosIniciales() {
       if (!v.metodoPago) v.metodoPago = 'Efectivo';
       if (typeof v.corteHecho === 'undefined') v.corteHecho = false;
       if (!v.uuid) { v.uuid = generarUUID(); huboMigracion = true; }
+      if (!v.syncStatus) { v.syncStatus = 'pendiente'; huboMigracion = true; }
     });
     if (huboMigracion) guardarTodo();
-    clientesGuardados = lsClientes;
     cargarClientes();
     actualizarTextoExportacion();
     actualizarIndicadorSync();
+    if (syncUrl && navigator.onLine) subirNube(false);
   });
 }
 
@@ -147,9 +158,11 @@ function estaEnRango(fechaISO, rango) {
   return true;
 }
 
-// ================= OFFLINE Y RESPALDO INTELIGENTE =================
+// ================= OFFLINE, RESPALDO LOCAL Y NUBE OPCIONAL =================
 function actualizarIndicadorSync() {
   var nuevas = ventasParaExportar('nuevas').length;
+  var pendientesNube = historialVentas.filter(function(v) { return v.syncStatus !== 'sincronizado'; }).length;
+
   var b = document.getElementById('banner-offline');
   if (b) {
     if (navigator.onLine === false) {
@@ -179,6 +192,18 @@ function actualizarIndicadorSync() {
       ? 'Respaldo al día (0 ventas nuevas)'
       : 'Respaldo pendiente: ' + nuevas + ' ventas nuevas';
   }
+  var elNube = document.getElementById('texto-nube-estado');
+  if (elNube) {
+    if (!syncUrl) {
+      elNube.innerText = 'Sin URL configurada (trabajando solo local).';
+    } else if (subiendoNube) {
+      elNube.innerText = 'Subiendo ' + pendientesNube + ' registros...';
+    } else {
+      elNube.innerText = pendientesNube === 0
+        ? 'Nube al día (0 pendientes).'
+        : 'Pendientes por subir a la nube: ' + pendientesNube;
+    }
+  }
 }
 function actualizarBannerOffline() {
   actualizarIndicadorSync();
@@ -191,19 +216,180 @@ function respaldarNuevas(manual) {
   }
   exportarTXT('nuevas');
 }
+function guardarSyncUrl() {
+  var input = document.getElementById('input-sync-url');
+  syncUrl = (input ? input.value : '').trim();
+  guardarLocalStorage();
+  actualizarIndicadorSync();
+  mostrarToast(syncUrl ? 'URL guardada. Intentando subir...' : 'URL eliminada (modo solo local).', false);
+  if (syncUrl && navigator.onLine) subirNube(true);
+}
+async function subirNube(manual) {
+  if (!syncUrl) {
+    if (manual) mostrarToast('Primero pega y guarda la URL de tu Google Apps Script.', false);
+    return;
+  }
+  if (navigator.onLine === false) {
+    if (manual) mostrarToast('Sin internet. Se subirá cuando vuelva la conexión.', false);
+    return;
+  }
+  if (subiendoNube) return;
+  var pendientes = historialVentas.filter(function(v) { return v.syncStatus !== 'sincronizado'; });
+  if (pendientes.length === 0) {
+    if (manual) mostrarToast('La nube ya está al día.', false);
+    return;
+  }
+
+  subiendoNube = true;
+  actualizarIndicadorSync();
+  try {
+    var resp = await fetch(syncUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ventas: pendientes })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    pendientes.forEach(function(v) {
+      v.syncStatus = 'sincronizado';
+      idbPoner('ventas', v);
+    });
+    guardarLocalStorage();
+    if (manual) mostrarToast('Subidas ' + pendientes.length + ' ventas a la nube.', false);
+  } catch (e) {
+    if (manual) mostrarToast('No se pudo subir. Revisa la URL o tu conexión.', false);
+  } finally {
+    subiendoNube = false;
+    actualizarIndicadorSync();
+  }
+}
+
 window.addEventListener('online', function() {
   actualizarIndicadorSync();
-  var nuevas = ventasParaExportar('nuevas').length;
-  if (nuevas > 0) {
-    mostrarToast('Conexión recuperada: ' + nuevas + ' ventas listas para respaldar', false);
+  if (syncUrl) {
+    subirNube(false);
+  } else {
+    var nuevas = ventasParaExportar('nuevas').length;
+    if (nuevas > 0) mostrarToast('Conexión recuperada: ' + nuevas + ' ventas listas para respaldar', false);
   }
 });
 window.addEventListener('offline', actualizarIndicadorSync);
 document.addEventListener('visibilitychange', function() {
   if (document.visibilityState === 'visible') {
     actualizarIndicadorSync();
+    if (syncUrl && navigator.onLine) subirNube(false);
   }
 });
+
+// ================= RESPALDO COMPLETO (.JSON) E IMPORTACIÓN (.JSON / .TXT) =================
+function exportarRespaldoJSON() {
+  var paquete = {
+    app: 'J&J Ventas',
+    version: 1,
+    exportadoEn: obtenerFechaLocal(),
+    ventas: historialVentas,
+    clientes: clientesGuardados,
+    finanzas: configFinanciera
+  };
+  var hoy = new Date();
+  var f = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+  var nombre = 'respaldo_jyj_' + f + '.json';
+  var blob = new Blob([JSON.stringify(paquete, null, 2)], { type: 'application/json' });
+  var archivo = new File([blob], nombre, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    navigator.share({ files: [archivo], title: 'Respaldo J&J Ventas' }).catch(function() { descargarArchivo(blob, nombre); });
+  } else {
+    descargarArchivo(blob, nombre);
+  }
+}
+
+function importarRespaldo(evento) {
+  var archivo = evento.target.files && evento.target.files[0];
+  if (!archivo) return;
+  var lector = new FileReader();
+  lector.onload = function(e) {
+    var contenido = e.target.result || '';
+    var agregadas = 0;
+    try {
+      if (archivo.name.toLowerCase().endsWith('.json')) {
+        var data = JSON.parse(contenido);
+        var lista = Array.isArray(data) ? data : (data.ventas || []);
+        var existentesUUID = {};
+        historialVentas.forEach(function(v) { if (v.uuid) existentesUUID[v.uuid] = true; });
+        lista.forEach(function(v) {
+          var uid = v.uuid || (v.fecha + '_' + v.cliente + '_' + v.totalDinero);
+          if (!existentesUUID[uid]) {
+            v.uuid = v.uuid || generarUUID();
+            v.id = v.id || (Date.now() + Math.floor(Math.random() * 10000));
+            v.estado = v.estado || 'activa';
+            v.metodoPago = v.metodoPago || 'Efectivo';
+            if (typeof v.corteHecho === 'undefined') v.corteHecho = true;
+            v.syncStatus = v.syncStatus || 'pendiente';
+            historialVentas.push(v);
+            existentesUUID[uid] = true;
+            agregadas++;
+          }
+        });
+        if (data.clientes) clientesGuardados = Object.assign({}, data.clientes, clientesGuardados);
+        if (data.finanzas && (data.finanzas.costosFijos || data.finanzas.costoPieza)) {
+          configFinanciera = data.finanzas;
+        }
+      } else {
+        // Importar desde .txt delimitado por ;
+        var lineas = contenido.replace(/^\ufeff/, '').split(/\r?\n/);
+        var existentesFirma = {};
+        historialVentas.forEach(function(v) {
+          existentesFirma[v.fecha + '|' + v.cliente + '|' + v.totalDinero + '|' + v.cantidad] = true;
+        });
+        lineas.forEach(function(linea, idx) {
+          if (idx === 0 || !linea.trim() || linea.indexOf('RESUMEN;') === 0) return;
+          var cols = linea.split(';');
+          if (cols.length < 8) return;
+          var fecha = cols[0].trim();
+          var cliente = cols[1].trim() || 'Público General';
+          var manga = cols[2].trim();
+          var estilo = cols[3].trim();
+          var talla = cols[4].trim();
+          var cantidad = parseInt(cols[5]) || 1;
+          var precioUnitario = parseFloat(cols[6]) || 0;
+          var totalDinero = parseFloat(cols[7]) || 0;
+          var metodoPago = (cols[8] || 'Efectivo').trim();
+          var estado = (cols[9] || 'activa').trim();
+          var corteHecho = (cols[10] || 'si').trim().toLowerCase() === 'si';
+          var firma = fecha + '|' + cliente + '|' + totalDinero + '|' + cantidad;
+          if (!existentesFirma[firma]) {
+            historialVentas.push({
+              id: Date.now() + idx + Math.floor(Math.random() * 1000),
+              uuid: generarUUID(),
+              fecha: fecha,
+              cliente: cliente,
+              manga: manga,
+              estilo: estilo,
+              talla: talla,
+              cantidad: cantidad,
+              precioUnitario: precioUnitario,
+              totalDinero: totalDinero,
+              metodoPago: metodoPago,
+              estado: estado,
+              corteHecho: corteHecho,
+              syncStatus: 'pendiente'
+            });
+            existentesFirma[firma] = true;
+            agregadas++;
+          }
+        });
+      }
+      guardarTodo();
+      cargarClientes();
+      mostrarHistorial();
+      mostrarListaVentas();
+      mostrarToast('Importadas ' + agregadas + ' ventas nuevas.', false);
+    } catch (err) {
+      alert('No se pudo leer el archivo. Verifica que sea un .json o .txt de J&J Ventas.');
+    }
+    evento.target.value = '';
+  };
+  lector.readAsText(archivo, 'UTF-8');
+}
 
 // ================= TOAST DESHACER =================
 function mostrarToast(texto, mostrarDeshacer) {
@@ -221,7 +407,7 @@ function deshacerUltimaVenta() {
     var venta = historialVentas[idx];
     historialVentas.splice(idx, 1);
     guardarLocalStorage();
-    idbBorrar('ventas', ultimaVentaId);
+    idbBorrar('ventas', venta.id);
     actualizarIndicadorSync();
     ultimaVentaId = null;
     document.getElementById('toast').classList.add('hidden');
@@ -336,11 +522,13 @@ function registrarVenta() {
     totalDinero: totalCobrado,
     metodoPago: ventaActual.metodoPago || 'Efectivo',
     estado: 'activa',
-    corteHecho: false
+    corteHecho: false,
+    syncStatus: 'pendiente'
   };
   historialVentas.push(nuevaVenta);
   ultimaVentaId = nuevaVenta.id;
   guardarTodo();
+  if (syncUrl && navigator.onLine) subirNube(false);
   document.getElementById('input-cliente').value = '';
   document.getElementById('input-precio').value = '';
   document.getElementById('input-total').value = '';
@@ -496,8 +684,9 @@ function abrirModalCorte() {
 }
 function cerrarModalCorte() { document.getElementById('ventana-corte').classList.add('hidden'); }
 function confirmarCorte() {
-  historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') v.corteHecho = true; });
+  historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') { v.corteHecho = true; v.syncStatus = 'pendiente'; } });
   guardarTodo();
+  if (syncUrl && navigator.onLine) subirNube(false);
   cerrarModalCorte();
   mostrarListaVentas();
   alert("Cierre de turno exitoso. La caja está en $0.");
@@ -507,14 +696,19 @@ function cerrarDiaYExportar() {
   if (ventasHoy.length === 0 && ventasActivas().length === 0) { alert('No hay ventas hoy para cerrar.'); return; }
   if (confirm('¿Cerrar el día? Se vacía la caja y se exporta el .txt de hoy.')) {
     exportarTXT('hoy');
-    historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') v.corteHecho = true; });
+    historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') { v.corteHecho = true; v.syncStatus = 'pendiente'; } });
     guardarTodo();
+    if (syncUrl && navigator.onLine) subirNube(false);
     mostrarListaVentas();
   }
 }
 
 // ================= HISTORIAL / CRUD =================
 function mostrarHistorial() {
+  var inputUrl = document.getElementById('input-sync-url');
+  if (inputUrl && !inputUrl.value && syncUrl) inputUrl.value = syncUrl;
+  actualizarIndicadorSync();
+
   var cont = document.getElementById('contenedor-historial');
   if (!cont) return;
   var q = (document.getElementById('input-buscar').value || '').toLowerCase().trim();
@@ -605,9 +799,11 @@ function guardarCorreccion() {
       cantidad: nuevaCantidad,
       precioUnitario: nuevoPrecio,
       totalDinero: nuevaCantidad * nuevoPrecio,
-      editadaEn: obtenerFechaLocal()
+      editadaEn: obtenerFechaLocal(),
+      syncStatus: 'pendiente'
     });
     guardarTodo();
+    if (syncUrl && navigator.onLine) subirNube(false);
   }
   cerrarEdicion(); mostrarListaVentas(); mostrarHistorial();
   mostrarToast('Venta corregida', false);
@@ -629,7 +825,9 @@ function confirmarAnular() {
     historialVentas[idx].estado = 'anulada';
     historialVentas[idx].motivoAnulacion = motivo;
     historialVentas[idx].anuladaEn = obtenerFechaLocal();
+    historialVentas[idx].syncStatus = 'pendiente';
     guardarTodo();
+    if (syncUrl && navigator.onLine) subirNube(false);
   }
   cerrarAnular(); mostrarListaVentas(); mostrarHistorial();
   mostrarToast('Venta anulada. Queda en historial.', false);
@@ -639,7 +837,9 @@ function restaurarVenta(id) {
   if (idx !== -1) {
     historialVentas[idx].estado = 'activa';
     delete historialVentas[idx].motivoAnulacion;
+    historialVentas[idx].syncStatus = 'pendiente';
     guardarTodo();
+    if (syncUrl && navigator.onLine) subirNube(false);
     mostrarListaVentas(); mostrarHistorial();
   }
 }
@@ -967,4 +1167,5 @@ function cambiarPantalla(pantalla) {
   if (pantalla === 'historial') mostrarHistorial();
 }
 
+// Inicio
 cargarDatosIniciales();
