@@ -246,10 +246,11 @@ async function subirNube(manual) {
   try {
     var resp = await fetch(syncUrl, {
       method: 'POST',
+      mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ ventas: pendientes })
     });
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    if (resp.type !== 'opaque' && !resp.ok) throw new Error('HTTP ' + resp.status);
     pendientes.forEach(function(v) {
       v.syncStatus = 'sincronizado';
       void idbPoner('ventas', v);
