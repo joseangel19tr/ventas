@@ -989,7 +989,136 @@ function textoComparacion(actual, anterior, formato, etiqueta) {
   var pct = Math.round(dif * 1000 / anterior) / 10;
   return difTxt + ' (' + (pct > 0 ? '+' : '') + pct + '%) ' + etiqueta;
 }
-function generarAnaliticas() {
+
+function dinero(n) { return '$' + Number(n || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 }); }
+// Dashboard sencillo: tendencia, proxima jornada en rango y que llevar.
+// Pronostico: promedio ponderado de las ultimas 4 jornadas (la reciente
+// pesa mas). Rango con la variacion reciente. Sin historial suficiente
+// no se inventa un numero.
+function generarDashboard(activas) {
+  var porJornada = {};
+  activas.forEach(function(v) {
+    var k = claveDiaLocal(v.fecha);
+    if (!porJornada[k]) porJornada[k] = [];
+    porJornada[k].push(v);
+  });
+  var jornadas = Object.keys(porJornada).sort(function(a, b) { return a.localeCompare(b); });
+  var resumenes = jornadas.map(function(k) { return resumenVentas(porJornada[k]); });
+  var elPalabras = document.getElementById('dash-en-palabras');
+  var elTendencia = document.getElementById('dash-tendencia');
+  var elPronostico = document.getElementById('dash-pronostico');
+  var elLlevar = document.getElementById('dash-que-llevar');
+  if (!elPalabras) return;
+  if (jornadas.length === 0) {
+    elPalabras.textContent = 'Sin datos todavía. Cuando registres ventas, aquí se explica cómo nos fue.';
+    elTendencia.textContent = 'Sin días de venta registrados.';
+    elPronostico.textContent = 'Todavía no hay suficiente historial.';
+    elLlevar.textContent = 'Sin datos todavía.';
+    return;
+  }
+  var ult = resumenes[resumenes.length - 1];
+  var prev = resumenes.length > 1 ? resumenes[resumenes.length - 2] : null;
+  if (!prev) {
+    elPalabras.textContent = 'Primer día de venta registrado: ' + dinero(ult.total) + ' en ' + ult.piezas + ' piezas. La próxima ya se podrá comparar.';
+  } else {
+    var difClientes = ult.numero - prev.numero;
+    var difGasto = ult.promedio - prev.promedio;
+    var frase = ult.total >= prev.total ? 'La venta subió. ' : 'La venta bajó. ';
+    frase += difClientes > 0 ? 'Vino más gente' : (difClientes < 0 ? 'Vino menos gente' : 'Vino la misma gente');
+    frase += difGasto > 0 ? ' y cada quien gastó más.' : (difGasto < 0 ? ' y cada quien gastó menos.' : ' y gastó lo mismo.');
+    elPalabras.textContent = frase;
+  }
+
+  var elComp = document.getElementById('dash-comparacion');
+  if (elComp) {
+    elComp.innerHTML = '';
+    if (!prev) {
+      elComp.textContent = 'Primer día de venta: todavía no hay anterior para comparar.';
+    } else {
+      [['Ventas', ult.total, prev.total, dinero], ['Piezas', ult.piezas, prev.piezas, function(n){return n;}],
+       ['Clientes', ult.numero, prev.numero, function(n){return n;}],
+       ['Gasto por cliente', ult.promedio, prev.promedio, dinero]].forEach(function(item) {
+        var nombre = item[0], actual = item[1], anterior = item[2], fmt = item[3];
+        var pct = anterior ? Math.round((actual - anterior) * 1000 / anterior) / 10 : null;
+        var fila = document.createElement('div'); fila.className = 'dash-fila';
+        var n = document.createElement('span'); n.textContent = nombre;
+        var p = document.createElement('b');
+        p.textContent = fmt(actual) + ' vs ' + fmt(anterior) + (pct === null ? '' : ' · ' + (pct > 0 ? 'Subió ' : pct < 0 ? 'Bajó ' : 'Igual ') + Math.abs(pct) + '%');
+        fila.appendChild(n); fila.appendChild(p); elComp.appendChild(fila);
+        var maximo = Math.max(actual, anterior, 1);
+        [actual, anterior].forEach(function(valor, idx) {
+          var barra = document.createElement('div'); barra.className = 'dash-barra';
+          var relleno = document.createElement('div'); relleno.className = 'dash-relleno';
+          relleno.style.width = Math.round(valor * 100 / maximo) + '%';
+          if (idx === 1) relleno.style.opacity = '0.35';
+          barra.appendChild(relleno); elComp.appendChild(barra);
+        });
+      });
+      var leyenda = document.createElement('p');
+      leyenda.textContent = 'Barra fuerte: este día de venta. Barra clara: día anterior.';
+      elComp.appendChild(leyenda);
+    }
+  }
+
+  var ultimas = jornadas.slice(-8);
+  var maxTotal = Math.max.apply(null, ultimas.map(function(k) { return resumenVentas(porJornada[k]).total; }).concat([1]));
+  elTendencia.innerHTML = '';
+  ultimas.forEach(function(k) {
+    var r = resumenVentas(porJornada[k]);
+    var fila = document.createElement('div'); fila.className = 'dash-fila';
+    var f = document.createElement('span'); f.textContent = k;
+    var m = document.createElement('b'); m.textContent = dinero(r.total);
+    fila.appendChild(f); fila.appendChild(m);
+    var barra = document.createElement('div'); barra.className = 'dash-barra';
+    var relleno = document.createElement('div'); relleno.className = 'dash-relleno';
+    relleno.style.width = Math.round(r.total * 100 / maxTotal) + '%';
+    barra.appendChild(relleno);
+    elTendencia.appendChild(fila); elTendencia.appendChild(barra);
+  });
+  if (resumenes.length < 4) {
+    elPronostico.textContent = 'Todavía no hay suficiente historial: con 4 días de venta se estima el próximo. Van ' + resumenes.length + '.';
+  } else {
+    var ult4 = resumenes.slice(-4);
+    var pesos = [0.1, 0.2, 0.3, 0.4];
+    var esperado = 0, esperadoPiezas = 0;
+    ult4.forEach(function(r, i) { esperado += r.total * pesos[i]; esperadoPiezas += r.piezas * pesos[i]; });
+    var totales = ult4.map(function(r) { return r.total; });
+    var variacion = (Math.max.apply(null, totales) - Math.min.apply(null, totales)) / 2;
+    var bajo = Math.max(0, esperado - variacion);
+    var alto = esperado + variacion;
+    var confianza = resumenes.length >= 8 ? 'media' : 'baja, todavía se está aprendiendo';
+    elPronostico.textContent = 'Se espera entre ' + dinero(bajo) + ' y ' + dinero(alto) +
+      ', unas ' + Math.round(esperadoPiezas * 0.85) + ' a ' + Math.round(esperadoPiezas * 1.15) +
+      ' piezas. Confianza: ' + confianza + '. Es un rango para preparar mercancía y cambio, no una promesa.';
+  }
+  var mezcla = {};
+  var totalPiezas = 0;
+  activas.forEach(function(v) {
+    var clave = v.manga + ' ' + v.estilo;
+    mezcla[clave] = (mezcla[clave] || 0) + v.cantidad;
+    totalPiezas += v.cantidad;
+  });
+  elLlevar.innerHTML = '';
+  Object.keys(mezcla).sort(function(a, b) { return mezcla[b] - mezcla[a]; }).forEach(function(clave) {
+    var pct = totalPiezas ? Math.round(mezcla[clave] * 100 / totalPiezas) : 0;
+    var fila = document.createElement('div'); fila.className = 'dash-fila';
+    var n = document.createElement('span'); n.textContent = clave;
+    var p = document.createElement('b'); p.textContent = pct + '% · unas ' + pct + ' de cada 100';
+    fila.appendChild(n); fila.appendChild(p);
+    var barra = document.createElement('div'); barra.className = 'dash-barra';
+    var relleno = document.createElement('div'); relleno.className = 'dash-relleno';
+    relleno.style.width = pct + '%';
+    barra.appendChild(relleno);
+    elLlevar.appendChild(fila); elLlevar.appendChild(barra);
+  });
+  if (ult.talla) {
+    var nota = document.createElement('p');
+    nota.textContent = 'Refuerza talla ' + ult.talla.nombre + ', es la que más se mueve.';
+    elLlevar.appendChild(nota);
+  }
+}
+
+function generarAnaliticasBase() {
   var activas = historialVentas.filter(function(v) { return v.estado !== 'anulada'; });
   var actual, anterior, etiqueta, titulo;
   if (filtroAnalitica === 'mes') {
@@ -1020,10 +1149,10 @@ function generarAnaliticas() {
         numero: anterior.numero / jAnt * jAct
       });
     }
-    etiqueta = 'vs mes pasado, por jornada';
-    titulo = 'Este mes (' + jAct + ' jornada' + (jAct === 1 ? '' : 's') + ') contra el mes pasado' +
-      (jAnt ? ' (' + jAnt + ' jornada' + (jAnt === 1 ? '' : 's') + ')' : '') +
-      '. Comparación por promedio de jornada.';
+    etiqueta = 'vs mes pasado, por día de venta';
+    titulo = 'Este mes (' + jAct + ' día' + (jAct === 1 ? '' : 's') + ' de venta' + ') contra el mes pasado' +
+      (jAnt ? ' (' + jAnt + ' día' + (jAnt === 1 ? '' : 's') + ' de venta' + ')' : '') +
+      '. Comparación por promedio por día de venta.';
   } else {
     var porJornada = {};
     activas.forEach(function(v) {
@@ -1036,9 +1165,9 @@ function generarAnaliticas() {
     var previa = jornadas[jornadas.length - 2];
     actual = resumenVentas(ultima ? porJornada[ultima] : []);
     anterior = previa ? resumenVentas(porJornada[previa]) : null;
-    etiqueta = 'vs jornada pasada';
+    etiqueta = 'vs día de venta anterior';
     titulo = ultima
-      ? 'Jornada del ' + ultima + (previa ? ' contra la del ' + previa : '. Primera jornada registrada') + '. Sin capturar nada extra.'
+      ? 'Venta del ' + ultima + (previa ? ' contra la del ' + previa : '. Primer día de venta registrado') + '. Sin capturar nada extra.'
       : 'Aún no hay ventas registradas.';
   }
   if (actual.masVendido) actual.masVendidoPct = actual.piezas ? Math.round(actual.masVendido.piezas * 1000 / actual.piezas) / 10 : null;
@@ -1086,3 +1215,9 @@ function cambiarPantalla(pantalla) {
 
 // Inicio
 void cargarDatosIniciales();
+
+var _generarAnaliticasBase = generarAnaliticasBase;
+generarAnaliticas = function() {
+  _generarAnaliticasBase();
+  generarDashboard(historialVentas.filter(function(v) { return v.estado !== 'anulada'; }));
+};

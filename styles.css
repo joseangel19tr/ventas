@@ -100,3 +100,9 @@ header h1 { font-size: 1.5rem; font-weight: 700; }
 .kpi-card span { display: block; color: var(--gris); font-size: 0.85rem; margin-top: 4px; }
 
 .etiqueta-grupo { display: block; font-weight: 600; margin-bottom: 6px; }
+
+.dashboard-bloque { background: #fff; border: 1px solid #eee; border-radius: 14px; padding: 14px; margin: 12px 0; }
+.dashboard-bloque h2 { font-size: 1rem; margin-bottom: 8px; }
+.dash-fila { display: flex; justify-content: space-between; font-size: 0.9rem; margin-top: 8px; }
+.dash-barra { height: 10px; background: #eee; border-radius: 6px; overflow: hidden; margin: 4px 0 8px; }
+.dash-relleno { height: 100%; background: var(--verde); }

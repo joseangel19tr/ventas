@@ -202,11 +202,11 @@
     </header>
     <div class="contenedor-principal">
       <div class="selector-tiempo">
-        <button class="btn-tiempo activo" onclick="cambiarFiltroTiempo('jornada', event)">Esta jornada</button>
+        <button class="btn-tiempo activo" onclick="cambiarFiltroTiempo('jornada', event)">Día de venta</button>
         <button class="btn-tiempo" onclick="cambiarFiltroTiempo('mes', event)">Este mes</button>
       </div>
 
-      <p class="ayuda centro" id="kpi-comparacion-titulo" style="margin-bottom: 14px;">Esta jornada contra la jornada pasada. Sin capturar nada extra.</p>
+      <p class="ayuda centro" id="kpi-comparacion-titulo" style="margin-bottom: 14px;">Este día de venta contra el anterior. Sin capturar nada extra.</p>
       <div class="kpi-grid">
         <div class="kpi-card"><small>Ventas</small><b id="kpi-ventas">$0</b><span id="kpi-ventas-detalle"></span></div>
         <div class="kpi-card"><small>Número de ventas</small><b id="kpi-num-ventas">0</b><span id="kpi-num-detalle"></span></div>
@@ -217,6 +217,11 @@
         <div class="kpi-card"><small>Cómo pagan</small><b id="kpi-pago" class="kpi-texto">Sin datos</b><span id="kpi-pago-detalle"></span></div>
         <div class="kpi-card"><small>Manga y estilo</small><b id="kpi-manga-estilo" class="kpi-texto">Sin datos</b><span id="kpi-manga-estilo-detalle"></span></div>
       </div>
+      <div class="dashboard-bloque"><h2>Este día de venta contra el anterior</h2><div id="dash-comparacion"></div></div>
+      <div class="dashboard-bloque"><h2>En palabras</h2><p id="dash-en-palabras">Sin datos todavía.</p></div>
+      <div class="dashboard-bloque"><h2>Tendencia</h2><p class="ayuda">Últimos días de venta, por fecha</p><div id="dash-tendencia"></div></div>
+      <div class="dashboard-bloque"><h2>Próximo día de venta</h2><p id="dash-pronostico">Todavía no hay suficiente historial.</p></div>
+      <div class="dashboard-bloque"><h2>Qué llevar la próxima</h2><div id="dash-que-llevar"></div></div>
       <button class="btn-secundario ancho" onclick="void sincronizarAhora(true)">Subir y actualizar ahora</button>
       <p class="ayuda centro" id="texto-sync-analitica">Las ventas se guardan en el teléfono y se suben al mini backend cuando hay red.</p>
     </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jyj-pos-v8';
+const CACHE_NAME = 'jyj-pos-v9';
 const urlsToCache = [
   './',
   './index.html',
@@ -24,22 +24,23 @@ self.addEventListener('activate', event => {
   );
 });
 
+// Con internet: primero red, para que las actualizaciones lleguen solas.
+// Sin internet: copia guardada en el telefono.
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true })
-      .then(response => {
-        if (response) return response;
-        return fetch(event.request).then(networkResponse => {
-          if (networkResponse && networkResponse.ok && new URL(event.request.url).origin === self.location.origin) {
-            const copy = networkResponse.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
-          }
-          return networkResponse;
-        }).catch(() => {
-          if (event.request.mode === 'navigate') return caches.match('./index.html');
-          return new Response('Sin conexión', { status: 503 });
-        });
+    fetch(event.request)
+      .then(networkResponse => {
+        if (networkResponse && networkResponse.ok) {
+          const copy = networkResponse.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
+        }
+        return networkResponse;
       })
+      .catch(() => caches.match(event.request, { ignoreSearch: true })
+        .then(response => response || (event.request.mode === 'navigate'
+          ? caches.match('./index.html')
+          : new Response('Sin conexión', { status: 503 }))))
   );
 });
