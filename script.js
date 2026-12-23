@@ -2,12 +2,14 @@ let historialVentas = [];
 let clientesGuardados = {};
 let configFinanciera = { costosFijos: 0, costoPieza: 0 };
 let syncUrl = '';
+let syncToken = '';
+let ultimaSync = '';
 let subiendoNube = false;
 let ventaActual = { manga: '', estilo: '', talla: '', metodoPago: 'Efectivo' };
 let ventaEditando = { manga: '', estilo: '', talla: '', metodoPago: 'Efectivo' };
 let idVentaEditando = null;
 let idVentaAnular = null;
-let filtroAnalitica = 'hoy';
+let filtroAnalitica = 'jornada';
 let ultimaVentaId = null;
 let temporizadorToast = null;
 let dbPromise = null;
@@ -23,6 +25,11 @@ function generarUUID() {
   });
 }
 
+function marcarPendiente(v) {
+  v.syncStatus = 'pendiente';
+  v.clientUpdatedAt = new Date().toISOString();
+  return v;
+}
 function abrirDB() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise(function(resolve) {
@@ -77,6 +84,8 @@ function guardarLocalStorage() {
     localStorage.setItem('directorioClientesV3', JSON.stringify(clientesGuardados));
     localStorage.setItem('jyj_config_financiera', JSON.stringify(configFinanciera));
     localStorage.setItem('jyj_sync_url', syncUrl || '');
+    localStorage.setItem('jyj_sync_token', syncToken || '');
+    localStorage.setItem('jyj_ultima_sync', ultimaSync || '');
   } catch (e) {}
 }
 function guardarTodo() {
@@ -95,6 +104,8 @@ function cargarDatosIniciales() {
     lsClientes = JSON.parse(localStorage.getItem('directorioClientesV3')) || {};
     lsFinanzas = JSON.parse(localStorage.getItem('jyj_config_financiera')) || { costosFijos: 0, costoPieza: 0 };
     syncUrl = localStorage.getItem('jyj_sync_url') || '';
+    syncToken = localStorage.getItem('jyj_sync_token') || '';
+    ultimaSync = localStorage.getItem('jyj_ultima_sync') || '';
   } catch (e) {}
   return Promise.all([idbLeerTodo('ventas'), idbLeerTodo('meta')]).then(function(resultados) {
     var idbVentas = resultados[0];
@@ -123,6 +134,7 @@ function cargarDatosIniciales() {
       if (typeof v.corteHecho === 'undefined') v.corteHecho = false;
       if (!v.uuid) { v.uuid = generarUUID(); huboMigracion = true; }
       if (!v.syncStatus) { v.syncStatus = 'pendiente'; huboMigracion = true; }
+      if (!v.clientUpdatedAt) { v.clientUpdatedAt = v.fecha || new Date().toISOString(); huboMigracion = true; }
     });
     if (huboMigracion) guardarTodo();
     clientesGuardados = clientesGuardados || {};
@@ -196,13 +208,13 @@ function actualizarIndicadorSync() {
   var elNube = document.getElementById('texto-nube-estado');
   if (elNube) {
     if (!syncUrl) {
-      elNube.innerText = 'Sin URL configurada (trabajando solo local).';
+      elNube.innerText = 'Sin backend configurado (trabajando solo en este teléfono).';
     } else if (subiendoNube) {
-      elNube.innerText = 'Subiendo ' + pendientesNube + ' registros...';
+      elNube.innerText = 'Sincronizando con el mini backend...';
     } else {
       elNube.innerText = pendientesNube === 0
-        ? 'Nube al día (0 pendientes).'
-        : 'Pendientes por subir a la nube: ' + pendientesNube;
+        ? 'Mini backend al día (0 pendientes)' + (ultimaSync ? ' · Última vez: ' + new Date(ultimaSync).toLocaleString('es-MX') : '') + '.'
+        : 'Pendientes por subir al mini backend: ' + pendientesNube;
     }
   }
 }
@@ -217,53 +229,128 @@ function respaldarNuevas(manual) {
   }
   exportarTXT('nuevas');
 }
+function backendBase() {
+  return (syncUrl || '').trim().replace(/\/+$/, '');
+}
 function guardarSyncUrl() {
   var input = document.getElementById('input-sync-url');
-  syncUrl = (input ? input.value : '').trim();
+  var inputToken = document.getElementById('input-sync-token');
+  syncUrl = (input ? input.value : '').trim().replace(/\/+$/, '');
+  syncToken = (inputToken ? inputToken.value : '').trim();
   guardarLocalStorage();
   actualizarIndicadorSync();
-  mostrarToast(syncUrl ? 'URL guardada. Intentando subir...' : 'URL eliminada (modo solo local).', false);
-  if (syncUrl && navigator.onLine) void subirNube(true);
+  mostrarToast(syncUrl ? 'Backend guardado. Sincronizando...' : 'Backend eliminado (modo solo teléfono).', false);
+  if (syncUrl && navigator.onLine) void sincronizarAhora(true);
 }
-async function subirNube(manual) {
-  if (!syncUrl) {
-    if (manual) mostrarToast('Primero pega y guarda la URL de tu Google Apps Script.', false);
+function ventaParaBackend(v) {
+  return {
+    client_uuid: v.uuid,
+    legacy_id: v.id || null,
+    cliente: v.cliente || 'Público General',
+    manga: v.manga,
+    estilo: v.estilo,
+    talla: v.talla,
+    cantidad: v.cantidad,
+    precio_unitario: Number(v.precioUnitario).toFixed(2),
+    total: Number(v.totalDinero).toFixed(2),
+    metodo_pago: v.metodoPago || 'Efectivo',
+    estado: v.estado || 'activa',
+    motivo_anulacion: v.estado === 'anulada' ? (v.motivoAnulacion || 'Otro') : null,
+    corte_hecho: !!v.corteHecho,
+    fecha: v.fecha,
+    client_updated_at: v.clientUpdatedAt || v.fecha
+  };
+}
+function ventaDesdeBackend(sv) {
+  return {
+    id: sv.legacy_id || (Date.now() + Math.floor(Math.random() * 1000)),
+    uuid: sv.client_uuid,
+    fecha: sv.fecha,
+    cliente: sv.cliente,
+    manga: sv.manga,
+    estilo: sv.estilo,
+    talla: sv.talla,
+    cantidad: sv.cantidad,
+    precioUnitario: Number(sv.precio_unitario),
+    totalDinero: Number(sv.total),
+    metodoPago: sv.metodo_pago,
+    estado: sv.estado,
+    motivoAnulacion: sv.motivo_anulacion || undefined,
+    corteHecho: !!sv.corte_hecho,
+    syncStatus: 'sincronizado',
+    clientUpdatedAt: sv.client_updated_at || sv.fecha
+  };
+}
+async function sincronizarAhora(manual) {
+  // Sube pendientes al mini backend Django y baja cambios. Solo marca
+  // sincronizado lo que el servidor confirma en "accepted". Si no hay
+  // red o backend, todo se queda guardado en el teléfono, pendiente.
+  if (!backendBase() || !syncToken) {
+    if (manual) mostrarToast('Primero guarda la URL y el token del mini backend en Historial.', false);
     return;
   }
   if (navigator.onLine === false) {
-    if (manual) mostrarToast('Sin internet. Se subirá cuando vuelva la conexión.', false);
+    if (manual) mostrarToast('Sin internet. Se subirá solo cuando vuelva la conexión.', false);
     return;
   }
   if (subiendoNube) return;
-  var pendientes = historialVentas.filter(function(v) { return v.syncStatus !== 'sincronizado'; });
-  if (pendientes.length === 0) {
-    if (manual) mostrarToast('La nube ya está al día.', false);
-    return;
-  }
-
   subiendoNube = true;
   actualizarIndicadorSync();
   try {
-    var resp = await fetch(syncUrl, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ ventas: pendientes })
+    var pendientes = historialVentas.filter(function(v) { return v.syncStatus !== 'sincronizado'; });
+    var subidas = 0;
+    if (pendientes.length) {
+      var resp = await fetch(backendBase() + '/api/sync/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Token ' + syncToken },
+        body: JSON.stringify({ device_id: 'iphone-jyj', sales: pendientes.map(ventaParaBackend) })
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      var data = await resp.json();
+      var aceptadas = {};
+      (data.accepted || []).forEach(function(u) { aceptadas[u] = true; });
+      pendientes.forEach(function(v) {
+        if (aceptadas[v.uuid]) { v.syncStatus = 'sincronizado'; subidas++; void idbPoner('ventas', v); }
+      });
+      // Conflicto: el servidor tiene una versión más nueva, se aplica.
+      (data.conflicts || []).forEach(function(c) {
+        var idx = historialVentas.findIndex(function(v) { return v.uuid === c.client_uuid; });
+        if (idx !== -1 && c.server) historialVentas[idx] = ventaDesdeBackend(c.server);
+      });
+      if ((data.errors || []).length && manual) {
+        mostrarToast(data.errors.length + ' ventas no se pudieron subir. Quedan pendientes.', false);
+      }
+    }
+    // Bajar cambios: teléfono nuevo o ventas corregidas en otro lado.
+    var pull = await fetch(backendBase() + '/api/sync/pull/', {
+      headers: { 'Authorization': 'Token ' + syncToken }
     });
-    if (resp.type !== 'opaque' && !resp.ok) throw new Error('HTTP ' + resp.status);
-    pendientes.forEach(function(v) {
-      v.syncStatus = 'sincronizado';
-      void idbPoner('ventas', v);
+    if (!pull.ok) throw new Error('HTTP ' + pull.status);
+    var pullData = await pull.json();
+    var bajadas = 0;
+    (pullData.sales || []).forEach(function(sv) {
+      var idx = historialVentas.findIndex(function(v) { return v.uuid === sv.client_uuid; });
+      if (idx === -1) {
+        historialVentas.push(ventaDesdeBackend(sv));
+        bajadas++;
+      } else if (historialVentas[idx].syncStatus === 'sincronizado' &&
+                 String(sv.client_updated_at || '') > String(historialVentas[idx].clientUpdatedAt || '')) {
+        historialVentas[idx] = ventaDesdeBackend(sv);
+        bajadas++;
+      }
     });
-    guardarLocalStorage();
-    if (manual) mostrarToast('Subidas ' + pendientes.length + ' ventas a la nube.', false);
+    ultimaSync = new Date().toISOString();
+    guardarTodo();
+    mostrarListaVentas(); mostrarHistorial(); generarAnaliticas();
+    if (manual) mostrarToast('Listo. Subidas ' + subidas + ', actualizadas ' + bajadas + '.', false);
   } catch (e) {
-    if (manual) mostrarToast('No se pudo subir. Revisa la URL o tu conexión.', false);
+    if (manual) mostrarToast('No se pudo sincronizar. Revisa URL, token o conexión. Nada se borró.', false);
   } finally {
     subiendoNube = false;
     actualizarIndicadorSync();
   }
 }
+function subirNube(manual) { return sincronizarAhora(manual); }
 
 window.addEventListener('online', function() {
   actualizarIndicadorSync();
@@ -524,7 +611,8 @@ function registrarVenta() {
     metodoPago: ventaActual.metodoPago || 'Efectivo',
     estado: 'activa',
     corteHecho: false,
-    syncStatus: 'pendiente'
+    syncStatus: 'pendiente',
+    clientUpdatedAt: new Date().toISOString()
   };
   historialVentas.push(nuevaVenta);
   ultimaVentaId = nuevaVenta.id;
@@ -546,7 +634,7 @@ function limpiarTextoCSV(texto) {
 function ventasParaExportar(tipo) {
   var activas = historialVentas.filter(function(v) { return v.estado !== 'anulada'; });
   if (tipo === 'hoy') return activas.filter(function(v) { return estaEnRango(v.fecha, 'hoy'); });
-  if (tipo === 'periodo') return activas.filter(function(v) { return estaEnRango(v.fecha, filtroAnalitica); });
+  if (tipo === 'periodo') return activas.filter(function(v) { return estaEnRango(v.fecha, filtroAnalitica === 'mes' ? 'mes' : 'hoy'); });
   if (tipo === 'nuevas') {
     var ultima = null;
     try { ultima = localStorage.getItem('jyj_ultima_exportacion'); } catch (e) {}
@@ -685,7 +773,7 @@ function abrirModalCorte() {
 }
 function cerrarModalCorte() { document.getElementById('ventana-corte').classList.add('hidden'); }
 function confirmarCorte() {
-  historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') { v.corteHecho = true; v.syncStatus = 'pendiente'; } });
+  historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') { v.corteHecho = true; marcarPendiente(v); } });
   guardarTodo();
   if (syncUrl && navigator.onLine) void subirNube(false);
   cerrarModalCorte();
@@ -697,7 +785,7 @@ function cerrarDiaYExportar() {
   if (ventasHoy.length === 0 && ventasActivas().length === 0) { alert('No hay ventas hoy para cerrar.'); return; }
   if (confirm('¿Cerrar el día? Se vacía la caja y se exporta el .txt de hoy.')) {
     exportarTXT('hoy');
-    historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') { v.corteHecho = true; v.syncStatus = 'pendiente'; } });
+    historialVentas.forEach(function(v) { if(!v.corteHecho && v.estado !== 'anulada') { v.corteHecho = true; marcarPendiente(v); } });
     guardarTodo();
     if (syncUrl && navigator.onLine) void subirNube(false);
     mostrarListaVentas();
@@ -708,6 +796,8 @@ function cerrarDiaYExportar() {
 function mostrarHistorial() {
   var inputUrl = document.getElementById('input-sync-url');
   if (inputUrl && !inputUrl.value && syncUrl) inputUrl.value = syncUrl;
+  var inputToken = document.getElementById('input-sync-token');
+  if (inputToken && !inputToken.value && syncToken) inputToken.value = syncToken;
   actualizarIndicadorSync();
 
   var cont = document.getElementById('contenedor-historial');
@@ -801,7 +891,8 @@ function guardarCorreccion() {
       precioUnitario: nuevoPrecio,
       totalDinero: nuevaCantidad * nuevoPrecio,
       editadaEn: obtenerFechaLocal(),
-      syncStatus: 'pendiente'
+      syncStatus: 'pendiente',
+      clientUpdatedAt: new Date().toISOString()
     });
     guardarTodo();
     if (syncUrl && navigator.onLine) void subirNube(false);
@@ -826,7 +917,7 @@ function confirmarAnular() {
     historialVentas[idx].estado = 'anulada';
     historialVentas[idx].motivoAnulacion = motivo;
     historialVentas[idx].anuladaEn = obtenerFechaLocal();
-    historialVentas[idx].syncStatus = 'pendiente';
+    marcarPendiente(historialVentas[idx]);
     guardarTodo();
     if (syncUrl && navigator.onLine) void subirNube(false);
   }
@@ -838,7 +929,7 @@ function restaurarVenta(id) {
   if (idx !== -1) {
     historialVentas[idx].estado = 'activa';
     delete historialVentas[idx].motivoAnulacion;
-    historialVentas[idx].syncStatus = 'pendiente';
+    marcarPendiente(historialVentas[idx]);
     guardarTodo();
     if (syncUrl && navigator.onLine) void subirNube(false);
     mostrarListaVentas(); mostrarHistorial();
@@ -853,37 +944,126 @@ function cambiarFiltroTiempo(filtro, evento) {
   generarAnaliticas();
 }
 
-function generarAnaliticas() {
-  var ventasFiltradas = historialVentas.filter(function(v) { return v.estado !== 'anulada' && estaEnRango(v.fecha, filtroAnalitica); });
-  var totalDinero = 0;
-  var totalPiezas = 0;
-  var efectivo = 0;
-  var transferenciaTarjeta = 0;
-  var porProducto = {};
-  var porTalla = {};
-  ventasFiltradas.forEach(function(venta) {
-    totalDinero += (venta.totalDinero || 0);
-    totalPiezas += (venta.cantidad || 0);
-    if ((venta.metodoPago || 'Efectivo') === 'Efectivo') efectivo += (venta.totalDinero || 0);
-    else transferenciaTarjeta += (venta.totalDinero || 0);
-    var claveProd = venta.manga + ' ' + venta.estilo + ' T.' + venta.talla;
-    porProducto[claveProd] = (porProducto[claveProd] || 0) + (venta.cantidad || 0);
-    if (venta.talla) porTalla[venta.talla] = (porTalla[venta.talla] || 0) + (venta.cantidad || 0);
+function resumenVentas(ventas) {
+  var total = 0, piezas = 0, efectivo = 0;
+  var porProducto = {}, porTalla = {}, manga = {}, estilo = {};
+  ventas.forEach(function(v) {
+    total += (v.totalDinero || 0);
+    piezas += (v.cantidad || 0);
+    if ((v.metodoPago || 'Efectivo') === 'Efectivo') efectivo += (v.totalDinero || 0);
+    var clave = v.manga + ' ' + v.estilo + ' T.' + v.talla;
+    porProducto[clave] = (porProducto[clave] || 0) + (v.cantidad || 0);
+    porTalla[v.talla] = (porTalla[v.talla] || 0) + (v.cantidad || 0);
+    manga[v.manga] = (manga[v.manga] || 0) + (v.cantidad || 0);
+    estilo[v.estilo] = (estilo[v.estilo] || 0) + (v.cantidad || 0);
   });
-  var numVentas = ventasFiltradas.length;
-  var masVendido = Object.keys(porProducto).sort(function(a, b) { return porProducto[b] - porProducto[a]; })[0];
-  var tallaMasVendida = Object.keys(porTalla).sort(function(a, b) { return porTalla[b] - porTalla[a]; })[0];
+  function mayor(obj) {
+    var k = Object.keys(obj).sort(function(a, b) { return obj[b] - obj[a]; })[0];
+    return k ? { nombre: k, piezas: obj[k] } : null;
+  }
+  function pct(parte, todo) { return todo ? Math.round(parte * 1000 / todo) / 10 : null; }
+  return {
+    total: total, piezas: piezas, numero: ventas.length,
+    promedio: ventas.length ? total / ventas.length : 0,
+    masVendido: mayor(porProducto), talla: mayor(porTalla),
+    efectivo: efectivo, otros: total - efectivo,
+    efectivoPct: pct(efectivo, total), otrosPct: pct(total - efectivo, total),
+    cortaPct: pct(manga['Corta'] || 0, piezas), largaPct: pct(manga['Larga'] || 0, piezas),
+    lisaPct: pct(estilo['Lisa'] || 0, piezas), combinadaPct: pct(estilo['Combinada'] || 0, piezas),
+    masVendidoPct: null, tallaPct: null
+  };
+}
+function textoComparacion(actual, anterior, formato, etiqueta) {
+  // Porcentaje solo si hay base. Primera jornada o anterior en cero:
+  // se dice en palabras, nunca infinito ni NaN.
+  if (anterior === null || anterior === undefined) return 'Sin comparación todavía';
+  var dif = actual - anterior;
+  var signo = dif > 0 ? '+' : '';
+  var difTxt = formato === 'dinero'
+    ? signo + '$' + dif.toFixed(2)
+    : signo + (Math.round(dif * 10) / 10);
+  if (anterior === 0) return actual ? 'Antes no hubo ventas (' + difTxt + ')' : 'Sin ventas en ninguno';
+  var pct = Math.round(dif * 1000 / anterior) / 10;
+  return difTxt + ' (' + (pct > 0 ? '+' : '') + pct + '%) ' + etiqueta;
+}
+function generarAnaliticas() {
+  var activas = historialVentas.filter(function(v) { return v.estado !== 'anulada'; });
+  var actual, anterior, etiqueta, titulo;
+  if (filtroAnalitica === 'mes') {
+    var hoy = new Date();
+    var mesActual = activas.filter(function(v) {
+      var d = new Date(v.fecha);
+      return d.getMonth() === hoy.getMonth() && d.getFullYear() === hoy.getFullYear();
+    });
+    var fechaAnt = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+    var mesAnterior = activas.filter(function(v) {
+      var d = new Date(v.fecha);
+      return d.getMonth() === fechaAnt.getMonth() && d.getFullYear() === fechaAnt.getFullYear();
+    });
+    function jornadasDe(lista) {
+      var dias = {};
+      lista.forEach(function(v) { dias[claveDiaLocal(v.fecha)] = true; });
+      return Object.keys(dias).length;
+    }
+    var jAct = jornadasDe(mesActual), jAnt = jornadasDe(mesAnterior);
+    actual = resumenVentas(mesActual);
+    anterior = mesAnterior.length ? resumenVentas(mesAnterior) : null;
+    // Mes contra mes por promedio por jornada: un mes puede tener 5
+    // jornadas y otro 4. El total se muestra, la comparación es promedio.
+    if (anterior && jAct && jAnt) {
+      anterior = Object.assign({}, anterior, {
+        total: anterior.total / jAnt * jAct,
+        piezas: anterior.piezas / jAnt * jAct,
+        numero: anterior.numero / jAnt * jAct
+      });
+    }
+    etiqueta = 'vs mes pasado, por jornada';
+    titulo = 'Este mes (' + jAct + ' jornada' + (jAct === 1 ? '' : 's') + ') contra el mes pasado' +
+      (jAnt ? ' (' + jAnt + ' jornada' + (jAnt === 1 ? '' : 's') + ')' : '') +
+      '. Comparación por promedio de jornada.';
+  } else {
+    var porJornada = {};
+    activas.forEach(function(v) {
+      var k = claveDiaLocal(v.fecha);
+      if (!porJornada[k]) porJornada[k] = [];
+      porJornada[k].push(v);
+    });
+    var jornadas = Object.keys(porJornada).sort();
+    var ultima = jornadas[jornadas.length - 1];
+    var previa = jornadas[jornadas.length - 2];
+    actual = resumenVentas(ultima ? porJornada[ultima] : []);
+    anterior = previa ? resumenVentas(porJornada[previa]) : null;
+    etiqueta = 'vs jornada pasada';
+    titulo = ultima
+      ? 'Jornada del ' + ultima + (previa ? ' contra la del ' + previa : '. Primera jornada registrada') + '. Sin capturar nada extra.'
+      : 'Aún no hay ventas registradas.';
+  }
+  if (actual.masVendido) actual.masVendidoPct = actual.piezas ? Math.round(actual.masVendido.piezas * 1000 / actual.piezas) / 10 : null;
+  if (actual.talla) actual.tallaPct = actual.piezas ? Math.round(actual.talla.piezas * 1000 / actual.piezas) / 10 : null;
   function poner(id, texto) { var el = document.getElementById(id); if (el) el.innerText = texto; }
-  poner('kpi-ventas', '$' + totalDinero.toFixed(2));
-  poner('kpi-num-ventas', numVentas);
-  poner('kpi-ticket', numVentas > 0 ? '$' + (totalDinero / numVentas).toFixed(2) : '$0');
-  poner('kpi-piezas', totalPiezas);
-  poner('kpi-mas-vendido', masVendido || 'Sin datos');
-  poner('kpi-mas-vendido-detalle', masVendido ? porProducto[masVendido] + ' piezas en el periodo' : '');
-  poner('kpi-talla', tallaMasVendida || '—');
-  poner('kpi-talla-detalle', tallaMasVendida ? porTalla[tallaMasVendida] + ' piezas en el periodo' : '');
-  poner('kpi-efectivo', '$' + efectivo.toFixed(2));
-  poner('kpi-transferencia', '$' + transferenciaTarjeta.toFixed(2));
+  poner('kpi-comparacion-titulo', titulo);
+  poner('kpi-ventas', '$' + actual.total.toFixed(2));
+  poner('kpi-ventas-detalle', textoComparacion(actual.total, anterior ? anterior.total : null, 'dinero', etiqueta));
+  poner('kpi-num-ventas', actual.numero);
+  poner('kpi-num-detalle', textoComparacion(actual.numero, anterior ? anterior.numero : null, 'numero', etiqueta));
+  poner('kpi-ticket', '$' + actual.promedio.toFixed(2));
+  poner('kpi-ticket-detalle', textoComparacion(actual.promedio, anterior ? anterior.promedio : null, 'dinero', etiqueta));
+  poner('kpi-piezas', actual.piezas);
+  poner('kpi-piezas-detalle', textoComparacion(actual.piezas, anterior ? anterior.piezas : null, 'numero', etiqueta) + ' piezas');
+  poner('kpi-mas-vendido', actual.masVendido ? actual.masVendido.nombre : 'Sin datos');
+  poner('kpi-mas-vendido-detalle', actual.masVendido ? actual.masVendido.piezas + ' piezas · ' + actual.masVendidoPct + '% de lo vendido' : '');
+  poner('kpi-talla', actual.talla ? actual.talla.nombre : '—');
+  poner('kpi-talla-detalle', actual.talla ? actual.talla.piezas + ' piezas · ' + actual.tallaPct + '% de lo vendido' : '');
+  poner('kpi-pago', actual.total ? 'Efectivo ' + actual.efectivoPct + '%' : 'Sin datos');
+  poner('kpi-pago-detalle', actual.total ? '$' + actual.efectivo.toFixed(2) + ' efectivo · ' + actual.otrosPct + '% transferencia/tarjeta ($' + actual.otros.toFixed(2) + ')' : '');
+  poner('kpi-manga-estilo', actual.piezas ? 'Corta ' + actual.cortaPct + '% · Larga ' + actual.largaPct + '%' : 'Sin datos');
+  poner('kpi-manga-estilo-detalle', actual.piezas ? 'Lisa ' + actual.lisaPct + '% · Combinada ' + actual.combinadaPct + '%' : '');
+  var pendientes = historialVentas.filter(function(v) { return v.syncStatus !== 'sincronizado'; }).length;
+  poner('texto-sync-analitica', !backendBase()
+    ? 'Guardado en este teléfono. Configura el mini backend en Historial para respaldar.'
+    : pendientes
+      ? pendientes + ' ventas pendientes por subir. Se suben solas cuando haya red, o toca el botón.'
+      : 'Mini backend al día' + (ultimaSync ? ' · Última vez: ' + new Date(ultimaSync).toLocaleString('es-MX') : '') + '.');
 }
 
 // ================= NAVEGACIÓN =================

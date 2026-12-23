@@ -180,13 +180,15 @@
         </div>
 
         <div style="border-top: 1px solid #eee; margin-top: 14px; padding-top: 14px;">
-          <label for="input-sync-url" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Subida en línea opcional (Google Sheets / API):</label>
-          <input type="url" id="input-sync-url" class="select-filtro ancho" placeholder="Pega aquí la URL de tu Google Apps Script..." style="margin-bottom: 10px;">
+          <label for="input-sync-url" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Mini backend Django (respaldo y actualización):</label>
+          <input type="url" id="input-sync-url" class="select-filtro ancho" placeholder="URL del backend, ej. https://tu-backend.onrender.com" style="margin-bottom: 10px;">
+          <input type="password" id="input-sync-token" class="select-filtro ancho" placeholder="Token del backend" autocomplete="off" style="margin-bottom: 10px;">
           <div class="fila-botones" style="margin-bottom: 0;">
-            <button class="btn-secundario" onclick="guardarSyncUrl()">Guardar URL</button>
-            <button class="btn-secundario" onclick="void subirNube(true)">Subir pendientes</button>
+            <button class="btn-secundario" onclick="guardarSyncUrl()">Guardar</button>
+            <button class="btn-secundario" onclick="void sincronizarAhora(true)">Subir y actualizar ahora</button>
           </div>
-          <p class="ayuda" id="texto-nube-estado" style="margin-top: 8px;">Sin URL configurada (trabajando solo local).</p>
+          <p class="ayuda" id="texto-nube-estado" style="margin-top: 8px;">Sin backend configurado (trabajando solo en este teléfono).</p>
+          <p class="ayuda">Sin internet vendes igual: todo se guarda en el teléfono. Al volver la red, sube lo pendiente y baja cambios solo. Cerrar día genera el .txt y conserva el historial.</p>
         </div>
       </div>
     </div>
@@ -199,25 +201,23 @@
     </header>
     <div class="contenedor-principal">
       <div class="selector-tiempo">
-        <button class="btn-tiempo activo" onclick="cambiarFiltroTiempo('hoy', event)">Hoy</button>
-        <button class="btn-tiempo" onclick="cambiarFiltroTiempo('semana', event)">Esta Semana</button>
-        <button class="btn-tiempo" onclick="cambiarFiltroTiempo('mes', event)">Este Mes</button>
+        <button class="btn-tiempo activo" onclick="cambiarFiltroTiempo('jornada', event)">Esta jornada</button>
+        <button class="btn-tiempo" onclick="cambiarFiltroTiempo('mes', event)">Este mes</button>
       </div>
 
-      <p class="ayuda centro" style="margin-bottom: 14px;">De un vistazo, sin capturar nada extra. Se calcula solo de las ventas del periodo.</p>
+      <p class="ayuda centro" id="kpi-comparacion-titulo" style="margin-bottom: 14px;">Esta jornada contra la jornada pasada. Sin capturar nada extra.</p>
       <div class="kpi-grid">
-        <div class="kpi-card"><small>Ventas del periodo</small><b id="kpi-ventas">$0</b></div>
-        <div class="kpi-card"><small>Número de ventas</small><b id="kpi-num-ventas">0</b></div>
-        <div class="kpi-card"><small>Gasto promedio por cliente</small><b id="kpi-ticket">$0</b></div>
-        <div class="kpi-card"><small>Piezas vendidas</small><b id="kpi-piezas">0</b></div>
+        <div class="kpi-card"><small>Ventas</small><b id="kpi-ventas">$0</b><span id="kpi-ventas-detalle"></span></div>
+        <div class="kpi-card"><small>Número de ventas</small><b id="kpi-num-ventas">0</b><span id="kpi-num-detalle"></span></div>
+        <div class="kpi-card"><small>Gasto promedio por cliente</small><b id="kpi-ticket">$0</b><span id="kpi-ticket-detalle"></span></div>
+        <div class="kpi-card"><small>Piezas vendidas</small><b id="kpi-piezas">0</b><span id="kpi-piezas-detalle"></span></div>
         <div class="kpi-card"><small>Lo que más se vende</small><b id="kpi-mas-vendido" class="kpi-texto">Sin datos</b><span id="kpi-mas-vendido-detalle"></span></div>
         <div class="kpi-card"><small>Talla más vendida</small><b id="kpi-talla">—</b><span id="kpi-talla-detalle"></span></div>
-        <div class="kpi-card"><small>Efectivo del periodo</small><b id="kpi-efectivo">$0</b></div>
-        <div class="kpi-card"><small>Transferencia / tarjeta</small><b id="kpi-transferencia">$0</b></div>
+        <div class="kpi-card"><small>Cómo pagan</small><b id="kpi-pago" class="kpi-texto">Sin datos</b><span id="kpi-pago-detalle"></span></div>
+        <div class="kpi-card"><small>Manga y estilo</small><b id="kpi-manga-estilo" class="kpi-texto">Sin datos</b><span id="kpi-manga-estilo-detalle"></span></div>
       </div>
-
-      <button class="btn-secundario ancho" onclick="exportarTXT('periodo')">Exportar este periodo (.txt)</button>
-      <p class="ayuda centro">El .txt usa ; como separador.</p>
+      <button class="btn-secundario ancho" onclick="void sincronizarAhora(true)">Subir y actualizar ahora</button>
+      <p class="ayuda centro" id="texto-sync-analitica">Las ventas se guardan en el teléfono y se suben al mini backend cuando hay red.</p>
     </div>
   </div>
 

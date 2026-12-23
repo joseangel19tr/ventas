@@ -29,11 +29,11 @@ Extra: al registrar sale un aviso 5 segundos con Deshacer.
 - Caja ahora separa Efectivo en caja vs Transferencia/Tarjeta. El corte muestra ambos, pero solo pide retirar el efectivo.
 
 ### 5. KPIs generales en Analítica
-- Tarjetas de un vistazo, sin capturar nada extra. Se calculan solas de las ventas del periodo (Hoy / Esta Semana / Este Mes).
-- Ventas del periodo, número de ventas, gasto promedio por cliente, piezas vendidas.
-- Lo que más se vende (manga + estilo + talla) y talla más vendida.
-- Efectivo del periodo y transferencia/tarjeta del periodo.
-- Las ventas anuladas no suman.
+- Se vende 1 jornada por semana (lunes o domingo), por eso no hay vista "esta semana".
+- Dos vistas: **Esta jornada** contra la jornada pasada, y **Este mes** contra el mes pasado comparando promedio por jornada (un mes puede tener 5 jornadas y otro 4).
+- 8 tarjetas con porcentaje y diferencia: ventas, número de ventas, gasto promedio por cliente, piezas, lo que más se vende (% de piezas), talla más vendida (%), cómo pagan (efectivo % vs transferencia/tarjeta %) y manga/estilo (%).
+- Primera jornada o anterior en cero: se dice en palabras, sin porcentaje infinito. Las anuladas no suman.
+- En Analítica ya no va Exportar; va **Subir y actualizar ahora**. Exportar .txt se queda en Caja e Historial.
 
 ### 6. UX para el vendedor
 - Venta rápida: 3 presets arriba (Corta Lisa 38 $150, etc.).
@@ -51,3 +51,11 @@ Extra: al registrar sale un aviso 5 segundos con Deshacer.
 - `styles.css` — diseño iOS, banner offline, toast, presets
 - `manifest.json` — PWA iPhone
 - `sw.js` — caché offline v2
+
+
+## Mini backend Django (carpeta `backend/`)
+- Arquitectura: vender sin internet guarda en el teléfono (IndexedDB + localStorage, cada venta con `uuid` y `syncStatus: pendiente`). **Cerrar día** genera el .txt, deja la caja en $0 y **conserva el historial**; las ventas quedan pendientes de subir.
+- Al volver la red, la PWA sube pendientes a `POST /api/sync/` (idempotente por `client_uuid`, solo marca sincronizado lo que el servidor confirma) y baja cambios de `GET /api/sync/pull/` para actualizarse sola. Botón manual: **Subir y actualizar ahora** en Historial y Analítica.
+- Configuración en el teléfono: en Historial, URL del backend + token. Nunca se guarda el token en el repo.
+- Backend: Django REST en `backend/`, SQLite local y Postgres en producción por `DATABASE_URL`. Endpoints: `/api/health/`, `/api/sync/`, `/api/sync/pull/`, `/api/analytics/kpis/?vista=jornada|mes`, `/api/sales/`.
+- Despliegue: ver `backend/README.md` y `render.yaml`. Variables: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`.
