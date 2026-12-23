@@ -19,7 +19,7 @@ function generarUUID() {
     return crypto.randomUUID();
   }
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-    var r = Math.random() * 16 | 0;
+    var r = Math.trunc(Math.random() * 16);
     var v = c === 'x' ? r : (r & 0x3 | 0x8);
     return v.toString(16);
   });
@@ -230,12 +230,15 @@ function respaldarNuevas(manual) {
   exportarTXT('nuevas');
 }
 function backendBase() {
-  return (syncUrl || '').trim().replace(/\/+$/, '');
+  var url = (syncUrl || '').trim();
+  while (url.endsWith('/')) url = url.slice(0, -1);
+  return url;
 }
 function guardarSyncUrl() {
   var input = document.getElementById('input-sync-url');
   var inputToken = document.getElementById('input-sync-token');
-  syncUrl = (input ? input.value : '').trim().replace(/\/+$/, '');
+  syncUrl = (input ? input.value : '').trim();
+  while (syncUrl.endsWith('/')) syncUrl = syncUrl.slice(0, -1);
   syncToken = (inputToken ? inputToken.value : '').trim();
   guardarLocalStorage();
   actualizarIndicadorSync();
@@ -437,9 +440,9 @@ function importarRespaldo(evento) {
           var manga = cols[2].trim();
           var estilo = cols[3].trim();
           var talla = cols[4].trim();
-          var cantidad = parseInt(cols[5]) || 1;
-          var precioUnitario = parseFloat(cols[6]) || 0;
-          var totalDinero = parseFloat(cols[7]) || 0;
+          var cantidad = Number.parseInt(cols[5]) || 1;
+          var precioUnitario = Number.parseFloat(cols[6]) || 0;
+          var totalDinero = Number.parseFloat(cols[7]) || 0;
           var metodoPago = (cols[8] || 'Efectivo').trim();
           var estado = (cols[9] || 'activa').trim();
           var corteHecho = (cols[10] || 'si').trim().toLowerCase() === 'si';
@@ -561,21 +564,21 @@ function seleccionarPago(metodo, evento) {
 }
 function cambiarCantidadBoton(cambio) {
   const inputCant = document.getElementById('input-cantidad');
-  let actual = parseInt(inputCant.value) || 0;
+  let actual = Number.parseInt(inputCant.value) || 0;
   actual += cambio;
   if (actual < 1) actual = 1;
   inputCant.value = actual;
   recalcularDesdeUnitario();
 }
 function recalcularDesdeUnitario() {
-  const precio = parseFloat(document.getElementById('input-precio').value) || 0;
-  const cant = parseInt(document.getElementById('input-cantidad').value) || 1;
+  const precio = Number.parseFloat(document.getElementById('input-precio').value) || 0;
+  const cant = Number.parseInt(document.getElementById('input-cantidad').value) || 1;
   const total = precio * cant;
   document.getElementById('input-total').value = precio > 0 ? total : '';
 }
 function recalcularDesdeTotal() {
-  const total = parseFloat(document.getElementById('input-total').value) || 0;
-  const cant = parseInt(document.getElementById('input-cantidad').value) || 1;
+  const total = Number.parseFloat(document.getElementById('input-total').value) || 0;
+  const cant = Number.parseInt(document.getElementById('input-cantidad').value) || 1;
   if(total > 0 && cant > 0) {
     const precioUnitario = total / cant;
     document.getElementById('input-precio').value = precioUnitario % 1 === 0 ? precioUnitario : precioUnitario.toFixed(2);
@@ -585,9 +588,9 @@ function recalcularDesdeTotal() {
 }
 function registrarVenta() {
   let cliente = document.getElementById('input-cliente').value.trim();
-  const precioUnitario = parseFloat(document.getElementById('input-precio').value);
-  const cantidad = parseInt(document.getElementById('input-cantidad').value) || 1;
-  const totalCobrado = parseFloat(document.getElementById('input-total').value);
+  const precioUnitario = Number.parseFloat(document.getElementById('input-precio').value);
+  const cantidad = Number.parseInt(document.getElementById('input-cantidad').value) || 1;
+  const totalCobrado = Number.parseFloat(document.getElementById('input-total').value);
   if (!ventaActual.manga || !ventaActual.estilo || !ventaActual.talla || !precioUnitario || !totalCobrado || cantidad < 1) {
     alert("Completa los botones de playera, la cantidad y el precio."); return;
   }
@@ -867,14 +870,14 @@ function seleccionarEdicion(categoria, valor, evento) {
 function cerrarEdicion() { document.getElementById('ventana-editar').classList.add('hidden'); idVentaEditando = null; }
 function cambiarCantidadEdicion(cambio) {
   const input = document.getElementById('input-cantidad-edicion');
-  let actual = parseInt(input.value) || 0;
+  let actual = Number.parseInt(input.value) || 0;
   actual += cambio;
   if (actual < 1) actual = 1;
   input.value = actual;
 }
 function guardarCorreccion() {
-  const nuevoPrecio = parseFloat(document.getElementById('input-precio-edicion').value);
-  const nuevaCantidad = parseInt(document.getElementById('input-cantidad-edicion').value);
+  const nuevoPrecio = Number.parseFloat(document.getElementById('input-precio-edicion').value);
+  const nuevaCantidad = Number.parseInt(document.getElementById('input-cantidad-edicion').value);
   const nuevoCliente = document.getElementById('input-cliente-edicion').value.trim() || 'Público General';
   if (!nuevoPrecio || nuevoPrecio <= 0 || !nuevaCantidad || nuevaCantidad <= 0) { alert("Datos inválidos."); return; }
   if (!ventaEditando.manga || !ventaEditando.estilo || !ventaEditando.talla) { alert("Elige manga, estilo y talla."); return; }
@@ -1028,7 +1031,7 @@ function generarAnaliticas() {
       if (!porJornada[k]) porJornada[k] = [];
       porJornada[k].push(v);
     });
-    var jornadas = Object.keys(porJornada).sort();
+    var jornadas = Object.keys(porJornada).sort(function(a, b) { return a.localeCompare(b); });
     var ultima = jornadas[jornadas.length - 1];
     var previa = jornadas[jornadas.length - 2];
     actual = resumenVentas(ultima ? porJornada[ultima] : []);

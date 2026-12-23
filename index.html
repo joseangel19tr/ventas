@@ -31,7 +31,7 @@
 
     <div class="contenedor-principal">
       <div class="seccion">
-        <label>Venta rápida</label>
+        <span class="etiqueta-grupo">Venta rápida</span>
         <div class="grupo-presets" id="grupo-presets">
           <button class="btn-preset" onclick="aplicarPreset('Corta','Lisa','38',110)">Corta Unitalla $110</button>
           <button class="btn-preset" onclick="aplicarPreset('Corta','Lisa','36',120)">Manga Larga Unitalla · $120</button>
@@ -48,7 +48,7 @@
       </div>
 
       <div class="seccion">
-        <label>2. Tipo de manga</label>
+        <span class="etiqueta-grupo">2. Tipo de manga</span>
         <div class="grupo-botones" id="grupo-manga">
           <button class="btn-opcion" onclick="seleccionar('manga', 'Corta', event)">Manga Corta</button>
           <button class="btn-opcion" onclick="seleccionar('manga', 'Larga', event)">Manga Larga</button>
@@ -56,7 +56,7 @@
       </div>
 
       <div class="seccion">
-        <label>3. Estilo</label>
+        <span class="etiqueta-grupo">3. Estilo</span>
         <div class="grupo-botones" id="grupo-estilo">
           <button class="btn-opcion" onclick="seleccionar('estilo', 'Lisa', event)">Lisa</button>
           <button class="btn-opcion" onclick="seleccionar('estilo', 'Combinada', event)">Combinada</button>
@@ -64,7 +64,7 @@
       </div>
 
       <div class="seccion">
-        <label>4. Talla</label>
+        <span class="etiqueta-grupo">4. Talla</span>
         <div class="grupo-botones cuadricula" id="grupo-talla">
           <button class="btn-opcion" onclick="seleccionar('talla', '34', event)">34</button>
           <button class="btn-opcion" onclick="seleccionar('talla', '36', event)">36</button>
@@ -85,7 +85,7 @@
       </div>
 
       <div class="seccion">
-        <label>6. ¿Cómo te pagó?</label>
+        <span class="etiqueta-grupo">6. ¿Cómo te pagó?</span>
         <div class="grupo-botones" id="grupo-pago">
           <button class="btn-opcion seleccionado" onclick="seleccionarPago('Efectivo', event)">Efectivo</button>
           <button class="btn-opcion" onclick="seleccionarPago('Transferencia', event)">Transferencia</button>
@@ -182,6 +182,7 @@
         <div style="border-top: 1px solid #eee; margin-top: 14px; padding-top: 14px;">
           <label for="input-sync-url" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Mini backend Django (respaldo y actualización):</label>
           <input type="url" id="input-sync-url" class="select-filtro ancho" placeholder="URL del backend, ej. https://tu-backend.onrender.com" style="margin-bottom: 10px;">
+          <label for="input-sync-token" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Token del backend:</label>
           <input type="password" id="input-sync-token" class="select-filtro ancho" placeholder="Token del backend" autocomplete="off" style="margin-bottom: 10px;">
           <div class="fila-botones" style="margin-bottom: 0;">
             <button class="btn-secundario" onclick="guardarSyncUrl()">Guardar</button>
@@ -232,21 +233,21 @@
         <input type="text" id="input-cliente-edicion" class="input-gigante">
       </div>
       <div class="seccion">
-        <label>Manga:</label>
+        <span class="etiqueta-grupo">Manga:</span>
         <div class="grupo-botones" id="grupo-manga-edicion">
           <button class="btn-opcion" onclick="seleccionarEdicion('manga','Corta',event)">Corta</button>
           <button class="btn-opcion" onclick="seleccionarEdicion('manga','Larga',event)">Larga</button>
         </div>
       </div>
       <div class="seccion">
-        <label>Estilo:</label>
+        <span class="etiqueta-grupo">Estilo:</span>
         <div class="grupo-botones" id="grupo-estilo-edicion">
           <button class="btn-opcion" onclick="seleccionarEdicion('estilo','Lisa',event)">Lisa</button>
           <button class="btn-opcion" onclick="seleccionarEdicion('estilo','Combinada',event)">Combinada</button>
         </div>
       </div>
       <div class="seccion">
-        <label>Talla:</label>
+        <span class="etiqueta-grupo">Talla:</span>
         <div class="grupo-botones cuadricula" id="grupo-talla-edicion">
           <button class="btn-opcion" onclick="seleccionarEdicion('talla','34',event)">34</button>
           <button class="btn-opcion" onclick="seleccionarEdicion('talla','36',event)">36</button>
@@ -272,7 +273,7 @@
         </div>
       </div>
       <div class="seccion">
-        <label>Método de pago:</label>
+        <span class="etiqueta-grupo">Método de pago:</span>
         <div class="grupo-botones" id="grupo-pago-edicion">
           <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Efectivo',event)">Efectivo</button>
           <button class="btn-opcion" onclick="seleccionarEdicion('metodoPago','Transferencia',event)">Transferencia</button>

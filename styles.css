@@ -98,3 +98,5 @@ header h1 { font-size: 1.5rem; font-weight: 700; }
 .kpi-card b { display: block; font-size: 1.6rem; line-height: 1.15; }
 .kpi-card b.kpi-texto { font-size: 1.1rem; }
 .kpi-card span { display: block; color: var(--gris); font-size: 0.85rem; margin-top: 4px; }
+
+.etiqueta-grupo { display: block; font-weight: 600; margin-bottom: 6px; }
