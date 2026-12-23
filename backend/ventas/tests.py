@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from decimal import Decimal
 
@@ -31,7 +32,7 @@ def venta(uuid_, **over):
 
 class SyncTests(APITestCase):
     def setUp(self):
-        user = User.objects.create_user("vendedor", password="x")
+        user = User.objects.create_user("vendedor", password=secrets.token_urlsafe(24))
         token = Token.objects.create(user=user)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
 
@@ -78,7 +79,7 @@ class SyncTests(APITestCase):
 
 class KpiYPullTests(APITestCase):
     def setUp(self):
-        user = User.objects.create_user("vendedor2", password="x")
+        user = User.objects.create_user("vendedor2", password=secrets.token_urlsafe(24))
         token = Token.objects.create(user=user)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
 
