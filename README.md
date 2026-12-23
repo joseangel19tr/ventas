@@ -28,12 +28,12 @@ Extra: al registrar sale un aviso 5 segundos con Deshacer.
 ### 4. Método de pago y caja
 - Caja ahora separa Efectivo en caja vs Transferencia/Tarjeta. El corte muestra ambos, pero solo pide retirar el efectivo.
 
-### 5. BI básico en Analítica
-- Ticket promedio = ingresos / número de ventas.
-- Mejor producto del periodo (manga + estilo + talla con más piezas).
-- Mejor cliente del periodo.
-- Ventas por método de pago en barras.
--Se agrego metricas de promedio además de una base de costos del negocio sacando el promedio 
+### 5. KPIs generales en Analítica
+- Tarjetas de un vistazo, sin capturar nada extra. Se calculan solas de las ventas del periodo (Hoy / Esta Semana / Este Mes).
+- Ventas del periodo, número de ventas, gasto promedio por cliente, piezas vendidas.
+- Lo que más se vende (manga + estilo + talla) y talla más vendida.
+- Efectivo del periodo y transferencia/tarjeta del periodo.
+- Las ventas anuladas no suman.
 
 ### 6. UX para el vendedor
 - Venta rápida: 3 presets arriba (Corta Lisa 38 $150, etc.).

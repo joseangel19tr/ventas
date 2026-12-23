@@ -204,90 +204,16 @@
         <button class="btn-tiempo" onclick="cambiarFiltroTiempo('mes', event)">Este Mes</button>
       </div>
 
-      <div class="tarjeta-resumen" style="background: var(--verde); color: white;">
-        <div class="dato-grande">
-          <span class="etiqueta" style="color: #e5fbe9;">Ingresos del periodo</span>
-          <span class="valor" style="color: white;" id="corte-dinero">$0</span>
-        </div>
-        <div class="dato-pequeno" style="border-top-color: rgba(255,255,255,0.3);">
-          <span>Piezas Vendidas:</span>
-          <span id="corte-piezas">0</span>
-        </div>
-        <div class="dato-pequeno" style="border-top-color: rgba(255,255,255,0.3);">
-          <span>Ticket promedio:</span>
-          <span id="corte-ticket">$0</span>
-        </div>
-      </div>
-
-      <div class="panel-analitico">
-        <h3>Predicción y Ritmo (Historial)</h3>
-        <p style="font-size: 0.85rem; color: var(--gris);">Cierre estimado del mes (Run Rate)</p>
-        <p id="run-rate-monto" style="font-size: 1.6rem; font-weight: bold; color: var(--azul-ios);">$0.00</p>
-        <p id="run-rate-detalle" class="ayuda" style="margin-top: 4px; margin-bottom: 12px;">Sin datos registrados este mes</p>
-        <div class="dato-pequeno" style="border-top-color: #eee; font-size: 0.95rem; padding-top: 10px;">
-          <span>Meta esperada hoy:</span>
-          <span id="pronostico-hoy" style="color: var(--azul-ios);">$0.00</span>
-        </div>
-        <div class="dato-pequeno" style="border-top-color: #eee; font-size: 0.95rem; padding-top: 10px;">
-          <span>Pronóstico próximos 7 días:</span>
-          <span id="pronostico-semana" style="color: var(--verde);">$0.00</span>
-        </div>
-        <p id="pronostico-nota" class="ayuda" style="margin-top: 8px;">Basado en promedio de tus últimas 4 semanas por día.</p>
-      </div>
-
-      <div class="panel-analitico">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
-          <h3 style="margin: 0; border: none; padding: 0;">Estado del Negocio (Equilibrio)</h3>
-          <button class="btn-accion-chico btn-editar" style="flex: 0 0 auto; min-height: 34px; padding: 6px 12px; font-size: 0.85rem;" onclick="abrirModalCostos()">Configurar</button>
-        </div>
-        <p id="pe-estado" style="font-size: 1.1rem; font-weight: bold;">Configura tus costos para ver tu punto de equilibrio</p>
-        <div class="contenedor-barra-talla" style="margin: 10px 0; height: 22px;">
-          <div id="pe-barra" class="relleno-talla" style="width: 0%; background-color: var(--verde);"></div>
-          <span id="pe-porcentaje" class="numero-talla" style="top: 3px; color: var(--texto);">0%</span>
-        </div>
-        <p id="pe-detalle" class="ayuda" style="margin-top: 4px;">Captura costos fijos del mes y costo promedio por playera.</p>
-      </div>
-
-      <div class="panel-analitico">
-        <h3>Productos Clave (Pareto 80/20)</h3>
-        <p id="mejor-producto" style="font-size: 1.05rem; font-weight: bold;">Sin datos</p>
-        <p id="mejor-cliente" style="color: var(--gris); margin-top: 4px; margin-bottom: 12px;">Sin datos</p>
-        <div id="grafica-pareto"></div>
-      </div>
-
-      <div class="panel-analitico">
-        <h3>Por método de pago</h3>
-        <div id="grafica-pagos"></div>
-      </div>
-
-      <div class="panel-analitico">
-        <h3>Tendencia de Ventas (Últimos 6 días)</h3>
-        <div class="grafica-tendencia" id="grafica-tendencia"></div>
-      </div>
-
-      <div class="panel-analitico">
-        <h3>Distribución de Producto</h3>
-        <div class="comparativa-fila">
-          <span class="etiqueta-comp">M. Corta <strong id="stat-corta">0</strong></span>
-          <div class="barra-doble">
-            <div id="barra-corta" class="relleno-azul"></div>
-            <div id="barra-larga" class="relleno-gris"></div>
-          </div>
-          <span class="etiqueta-comp right"><strong id="stat-larga">0</strong> M. Larga</span>
-        </div>
-        <div class="comparativa-fila">
-          <span class="etiqueta-comp">Lisas <strong id="stat-lisa">0</strong></span>
-          <div class="barra-doble">
-            <div id="barra-lisa" class="relleno-azul"></div>
-            <div id="barra-combinada" class="relleno-gris"></div>
-          </div>
-          <span class="etiqueta-comp right"><strong id="stat-combinada">0</strong> Comb.</span>
-        </div>
-      </div>
-
-      <div class="panel-analitico">
-        <h3>Tallas más vendidas</h3>
-        <div id="grafica-tallas"></div>
+      <p class="ayuda centro" style="margin-bottom: 14px;">De un vistazo, sin capturar nada extra. Se calcula solo de las ventas del periodo.</p>
+      <div class="kpi-grid">
+        <div class="kpi-card"><small>Ventas del periodo</small><b id="kpi-ventas">$0</b></div>
+        <div class="kpi-card"><small>Número de ventas</small><b id="kpi-num-ventas">0</b></div>
+        <div class="kpi-card"><small>Gasto promedio por cliente</small><b id="kpi-ticket">$0</b></div>
+        <div class="kpi-card"><small>Piezas vendidas</small><b id="kpi-piezas">0</b></div>
+        <div class="kpi-card"><small>Lo que más se vende</small><b id="kpi-mas-vendido" class="kpi-texto">Sin datos</b><span id="kpi-mas-vendido-detalle"></span></div>
+        <div class="kpi-card"><small>Talla más vendida</small><b id="kpi-talla">—</b><span id="kpi-talla-detalle"></span></div>
+        <div class="kpi-card"><small>Efectivo del periodo</small><b id="kpi-efectivo">$0</b></div>
+        <div class="kpi-card"><small>Transferencia / tarjeta</small><b id="kpi-transferencia">$0</b></div>
       </div>
 
       <button class="btn-secundario ancho" onclick="exportarTXT('periodo')">Exportar este periodo (.txt)</button>
@@ -295,23 +221,6 @@
     </div>
   </div>
 
-  <!-- MODAL CONFIGURAR COSTOS -->
-  <div id="ventana-costos" class="pantalla-flotante hidden">
-    <div class="tarjeta-flotante">
-      <h2 style="margin-bottom: 8px; color: var(--azul-ios);">Costos del Negocio</h2>
-      <p class="ayuda" style="margin-bottom: 18px;">Se guardan en tu teléfono para calcular tu margen real y punto de equilibrio mensual.</p>
-      <div class="seccion">
-        <label for="input-costos-fijos">Costos fijos mensuales ($):</label>
-        <input type="number" id="input-costos-fijos" class="input-gigante" placeholder="Ej. 5000 (renta, luz, internet)" inputmode="decimal">
-      </div>
-      <div class="seccion">
-        <label for="input-costo-pieza">Costo promedio por playera ($):</label>
-        <input type="number" id="input-costo-pieza" class="input-gigante" placeholder="Ej. 65" inputmode="decimal">
-      </div>
-      <button class="btn-vender" style="margin-bottom: 10px; background-color: var(--azul-ios); box-shadow: 0 4px 15px rgba(0, 122, 255, 0.3);" onclick="guardarConfigFinanciera()">Guardar costos</button>
-      <button class="btn-limpiar" style="margin-top: 0; padding: 15px;" onclick="cerrarModalCostos()">Cancelar</button>
-    </div>
-  </div>
 
   <!-- MODAL EDITAR - CRUD COMPLETO -->
   <div id="ventana-editar" class="pantalla-flotante hidden">

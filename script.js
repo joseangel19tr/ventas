@@ -845,27 +845,7 @@ function restaurarVenta(id) {
   }
 }
 
-// ================= CONFIGURACIÓN FINANCIERA (COSTOS) =================
-function abrirModalCostos() {
-  document.getElementById('input-costos-fijos').value = configFinanciera.costosFijos || '';
-  document.getElementById('input-costo-pieza').value = configFinanciera.costoPieza || '';
-  document.getElementById('ventana-costos').classList.remove('hidden');
-}
-function cerrarModalCostos() {
-  document.getElementById('ventana-costos').classList.add('hidden');
-}
-function guardarConfigFinanciera() {
-  var fijos = parseFloat(document.getElementById('input-costos-fijos').value) || 0;
-  var costoP = parseFloat(document.getElementById('input-costo-pieza').value) || 0;
-  if (fijos < 0 || costoP < 0) { alert('Ingresa valores válidos mayores o iguales a 0.'); return; }
-  configFinanciera = { costosFijos: fijos, costoPieza: costoP };
-  guardarTodo();
-  cerrarModalCostos();
-  generarAnaliticas();
-  mostrarToast('Costos guardados para análisis.', false);
-}
-
-// ================= ANALÍTICAS + PREDICCIÓN + EQUILIBRIO + PARETO =================
+// ================= ANALÍTICA — KPIs GENERALES =================
 function cambiarFiltroTiempo(filtro, evento) {
   filtroAnalitica = filtro;
   document.querySelectorAll('.btn-tiempo').forEach(function(btn) { btn.classList.remove('activo'); });
@@ -873,284 +853,37 @@ function cambiarFiltroTiempo(filtro, evento) {
   generarAnaliticas();
 }
 
-function calcularPrediccionYRunRate() {
-  var elMonto = document.getElementById('run-rate-monto');
-  var elDetalle = document.getElementById('run-rate-detalle');
-  var elHoy = document.getElementById('pronostico-hoy');
-  var elSemana = document.getElementById('pronostico-semana');
-  var elNota = document.getElementById('pronostico-nota');
-  if (!elMonto) return { proyeccionMes: 0, acumuladoMes: 0 };
-
-  var activas = historialVentas.filter(function(v) { return v.estado !== 'anulada'; });
-  var hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-
-  var ventasMes = activas.filter(function(v) { return estaEnRango(v.fecha, 'mes'); });
-  var acumuladoMes = ventasMes.reduce(function(sum, v) { return sum + (v.totalDinero || 0); }, 0);
-  var diasTranscurridos = Math.max(1, hoy.getDate());
-  var diasTotalesMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
-  var promedioDiario = acumuladoMes / diasTranscurridos;
-  var proyeccionMes = promedioDiario * diasTotalesMes;
-
-  elMonto.innerText = '$' + proyeccionMes.toFixed(2);
-  if (acumuladoMes === 0) {
-    elDetalle.innerText = 'Sin ventas registradas en lo que va del mes';
-  } else {
-    elDetalle.innerText = 'Ritmo: $' + promedioDiario.toFixed(2) + '/día · Día ' + diasTranscurridos + ' de ' + diasTotalesMes + ' ($' + acumuladoMes.toFixed(2) + ' acumulados)';
-  }
-
-  var totalesPorFecha = {};
-  activas.forEach(function(v) {
-    var k = claveDiaLocal(v.fecha);
-    totalesPorFecha[k] = (totalesPorFecha[k] || 0) + (v.totalDinero || 0);
-  });
-
-  var sumaPorDiaSemana = [0, 0, 0, 0, 0, 0, 0];
-  var conteoPorDiaSemana = [0, 0, 0, 0, 0, 0, 0];
-  for (var i = 1; i <= 28; i++) {
-    var d = new Date(hoy);
-    d.setDate(hoy.getDate() - i);
-    var k = claveDiaLocal(d);
-    var dow = d.getDay();
-    sumaPorDiaSemana[dow] += (totalesPorFecha[k] || 0);
-    conteoPorDiaSemana[dow] += 1;
-  }
-
-  var promedioPorDiaSemana = sumaPorDiaSemana.map(function(s, idx) {
-    return conteoPorDiaSemana[idx] > 0 ? s / conteoPorDiaSemana[idx] : 0;
-  });
-
-  var vendidoHoy = totalesPorFecha[claveDiaLocal(hoy)] || 0;
-  var esperadoHoy = promedioPorDiaSemana[hoy.getDay()];
-  var pronostico7Dias = 0;
-  for (var h = 0; h < 7; h++) {
-    var df = new Date(hoy);
-    df.setDate(hoy.getDate() + h);
-    pronostico7Dias += promedioPorDiaSemana[df.getDay()];
-  }
-
-  var nombresDias = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
-  elHoy.innerText = '$' + vendidoHoy.toFixed(0) + ' / $' + esperadoHoy.toFixed(0);
-  elSemana.innerText = '$' + pronostico7Dias.toFixed(2);
-  elNota.innerText = 'Comparando hoy contra el promedio de tus últimos 4 ' + nombresDias[hoy.getDay()] + ' (incluye días en $0).';
-
-  return { proyeccionMes: proyeccionMes, acumuladoMes: acumuladoMes, ventasMes: ventasMes };
-}
-
-function calcularPuntoEquilibrio(datosMes) {
-  var elEstado = document.getElementById('pe-estado');
-  var elBarra = document.getElementById('pe-barra');
-  var elPct = document.getElementById('pe-porcentaje');
-  var elDetalle = document.getElementById('pe-detalle');
-  if (!elEstado) return;
-
-  var fijos = configFinanciera.costosFijos || 0;
-  var costoP = configFinanciera.costoPieza || 0;
-
-  if (fijos <= 0 || costoP <= 0) {
-    elEstado.innerText = 'Configura tus costos para ver tu punto de equilibrio';
-    elBarra.style.width = '0%';
-    elPct.innerText = '0%';
-    elDetalle.innerText = 'Toca "Configurar" para ingresar renta/gastos fijos y costo por playera.';
-    return;
-  }
-
-  var ventasMes = datosMes.ventasMes || [];
-  var acumulado = datosMes.acumuladoMes || 0;
-  var piezasMes = ventasMes.reduce(function(s, v) { return s + (v.cantidad || 0); }, 0);
-
-  if (acumulado <= 0 || piezasMes <= 0) {
-    elEstado.innerText = 'Registra ventas este mes para calcular tu margen';
-    elBarra.style.width = '0%';
-    elPct.innerText = '0%';
-    elDetalle.innerText = 'Costos fijos configurados: $' + fijos.toFixed(2) + ' · Costo por pieza: $' + costoP.toFixed(2);
-    return;
-  }
-
-  var costoVariablesMes = piezasMes * costoP;
-  var margenPonderado = (acumulado - costoVariablesMes) / acumulado;
-
-  if (margenPonderado <= 0) {
-    elEstado.style.color = 'var(--rojo)';
-    elEstado.innerText = 'Alerta: margen negativo o cero';
-    elBarra.style.width = '0%';
-    elPct.innerText = '0%';
-    elDetalle.innerText = 'Tu precio promedio ($' + (acumulado / piezasMes).toFixed(2) + ') no supera tu costo ($' + costoP.toFixed(2) + ').';
-    return;
-  }
-
-  var puntoEquilibrio = fijos / margenPonderado;
-  var cobertura = (acumulado / puntoEquilibrio) * 100;
-  var falta = Math.max(0, puntoEquilibrio - acumulado);
-
-  elBarra.style.width = Math.min(100, cobertura).toFixed(1) + '%';
-  elPct.innerText = cobertura.toFixed(0) + '%';
-
-  if (cobertura >= 100) {
-    elEstado.style.color = 'var(--verde)';
-    elBarra.style.backgroundColor = '#d4f5dd';
-    var utilidadNetaEst = (acumulado - costoVariablesMes) - fijos;
-    elEstado.innerText = '¡Punto de equilibrio superado!';
-    elDetalle.innerText = 'Margen real: ' + (margenPonderado * 100).toFixed(1) + '% · Equilibrio: $' + puntoEquilibrio.toFixed(0) + ' · Utilidad neta actual: $' + utilidadNetaEst.toFixed(2);
-  } else {
-    elEstado.style.color = cobertura >= 60 ? 'var(--azul-ios)' : 'var(--naranja)';
-    elBarra.style.backgroundColor = 'var(--azul-claro)';
-    elEstado.innerText = 'Faltan $' + falta.toFixed(0) + ' para cubrir gastos';
-    elDetalle.innerText = 'Meta equilibrio: $' + puntoEquilibrio.toFixed(0) + ' (margen ' + (margenPonderado * 100).toFixed(1) + '%) · Run Rate proyecta $' + datosMes.proyeccionMes.toFixed(0);
-  }
-}
-
-function calcularPareto8020() {
-  var cont = document.getElementById('grafica-pareto');
-  if (!cont) return;
-  cont.innerHTML = '';
-
-  var hoy = new Date();
-  var hace90 = new Date(hoy);
-  hace90.setDate(hoy.getDate() - 90);
-  var ventas90 = historialVentas.filter(function(v) {
-    return v.estado !== 'anulada' && new Date(v.fecha) >= hace90;
-  });
-
-  if (ventas90.length === 0) {
-    cont.innerHTML = '<p class="ayuda">Sin historial suficiente (últimos 90 días).</p>';
-    return;
-  }
-
-  var porProducto = {};
-  var totalIngresos = 0;
-  ventas90.forEach(function(v) {
-    var clave = v.manga + ' ' + v.estilo + ' T.' + v.talla;
-    if (!porProducto[clave]) porProducto[clave] = { dinero: 0, piezas: 0 };
-    porProducto[clave].dinero += (v.totalDinero || 0);
-    porProducto[clave].piezas += (v.cantidad || 0);
-    totalIngresos += (v.totalDinero || 0);
-  });
-
-  var ordenados = Object.keys(porProducto).map(function(k) {
-    return { nombre: k, dinero: porProducto[k].dinero, piezas: porProducto[k].piezas };
-  }).sort(function(a, b) { return b.dinero - a.dinero; });
-
-  var acumulado = 0;
-  var maxDinero = ordenados[0] ? ordenados[0].dinero : 1;
-  var mostrados = 0;
-
-  ordenados.forEach(function(item) {
-    var pctPrevio = totalIngresos > 0 ? (acumulado / totalIngresos) * 100 : 0;
-    acumulado += item.dinero;
-    var esClaseA = pctPrevio < 80;
-    if (esClaseA && mostrados < 5) {
-      mostrados++;
-      var ancho = (item.dinero / maxDinero) * 100;
-      var aporte = totalIngresos > 0 ? ((item.dinero / totalIngresos) * 100).toFixed(0) : 0;
-      cont.innerHTML += '<div class="barra-talla-fila"><span class="etiqueta-talla" style="width: 135px; font-size: 0.8rem;">' + item.nombre + '</span><div class="contenedor-barra-talla"><div class="relleno-talla" style="width:' + ancho + '%"></div><span class="numero-talla" style="font-size: 0.78rem;">$' + item.dinero.toFixed(0) + ' (' + aporte + '%)</span></div></div>';
-    }
-  });
-}
-
 function generarAnaliticas() {
-  let granTotalDinero = 0;
-  let granTotalPiezas = 0;
-  let numVentas = 0;
-  let stats = {
-    mangaCorta: 0, mangaLarga: 0, lisa: 0, combinada: 0,
-    tallas: { '34':0, '36':0, '38':0, '40':0, 'XL':0, 'XG':0, 'Unitalla':0 },
-    porProducto: {}, porCliente: {}, porPago: {}
-  };
-  const ventasFiltradas = historialVentas.filter(function(v) { return v.estado !== 'anulada' && estaEnRango(v.fecha, filtroAnalitica); });
+  var ventasFiltradas = historialVentas.filter(function(v) { return v.estado !== 'anulada' && estaEnRango(v.fecha, filtroAnalitica); });
+  var totalDinero = 0;
+  var totalPiezas = 0;
+  var efectivo = 0;
+  var transferenciaTarjeta = 0;
+  var porProducto = {};
+  var porTalla = {};
   ventasFiltradas.forEach(function(venta) {
-    granTotalDinero += venta.totalDinero;
-    granTotalPiezas += venta.cantidad;
-    numVentas += 1;
-    if (venta.manga === 'Corta') stats.mangaCorta += venta.cantidad;
-    if (venta.manga === 'Larga') stats.mangaLarga += venta.cantidad;
-    if (venta.estilo === 'Lisa') stats.lisa += venta.cantidad;
-    if (venta.estilo === 'Combinada') stats.combinada += venta.cantidad;
-    if (stats.tallas[venta.talla] !== undefined) stats.tallas[venta.talla] += venta.cantidad;
+    totalDinero += (venta.totalDinero || 0);
+    totalPiezas += (venta.cantidad || 0);
+    if ((venta.metodoPago || 'Efectivo') === 'Efectivo') efectivo += (venta.totalDinero || 0);
+    else transferenciaTarjeta += (venta.totalDinero || 0);
     var claveProd = venta.manga + ' ' + venta.estilo + ' T.' + venta.talla;
-    stats.porProducto[claveProd] = (stats.porProducto[claveProd] || 0) + venta.cantidad;
-    stats.porCliente[venta.cliente] = (stats.porCliente[venta.cliente] || 0) + venta.totalDinero;
-    var pago = venta.metodoPago || 'Efectivo';
-    stats.porPago[pago] = (stats.porPago[pago] || 0) + venta.totalDinero;
+    porProducto[claveProd] = (porProducto[claveProd] || 0) + (venta.cantidad || 0);
+    if (venta.talla) porTalla[venta.talla] = (porTalla[venta.talla] || 0) + (venta.cantidad || 0);
   });
-
-  document.getElementById('corte-dinero').innerText = '$' + granTotalDinero.toFixed(2);
-  document.getElementById('corte-piezas').innerText = granTotalPiezas;
-  document.getElementById('corte-ticket').innerText = numVentas > 0 ? '$' + (granTotalDinero / numVentas).toFixed(2) : '$0';
-
-  var datosMes = calcularPrediccionYRunRate();
-  calcularPuntoEquilibrio(datosMes);
-  calcularPareto8020();
-
-  var mejorProd = Object.keys(stats.porProducto).sort(function(a,b) { return stats.porProducto[b] - stats.porProducto[a]; })[0];
-  document.getElementById('mejor-producto').innerText = mejorProd ? mejorProd + ' — ' + stats.porProducto[mejorProd] + ' pzs' : 'Sin datos';
-  var mejorCli = Object.keys(stats.porCliente).sort(function(a,b) { return stats.porCliente[b] - stats.porCliente[a]; })[0];
-  document.getElementById('mejor-cliente').innerText = mejorCli ? 'Mejor cliente: ' + mejorCli + ' — $' + stats.porCliente[mejorCli].toFixed(2) : 'Sin datos';
-
-  var contPagos = document.getElementById('grafica-pagos');
-  contPagos.innerHTML = '';
-  var maxPago = Math.max.apply(null, Object.values(stats.porPago).concat([1]));
-  Object.keys(stats.porPago).forEach(function(pago) {
-    var pct = (stats.porPago[pago] / maxPago) * 100;
-    contPagos.innerHTML += '<div class="barra-talla-fila"><span class="etiqueta-talla" style="width:110px">' + pago + '</span><div class="contenedor-barra-talla"><div class="relleno-talla" style="width:' + pct + '%"></div><span class="numero-talla">$' + stats.porPago[pago].toFixed(2) + '</span></div></div>';
-  });
-  if (Object.keys(stats.porPago).length === 0) contPagos.innerHTML = '<p style="color:var(--gris)">Sin datos</p>';
-
-  const contenedorTendencia = document.getElementById('grafica-tendencia');
-  contenedorTendencia.innerHTML = '';
-  var piezasPorFecha = {};
-  historialVentas.filter(function(v) { return v.estado !== 'anulada'; }).forEach(function(v) {
-    var k = claveDiaLocal(v.fecha);
-    piezasPorFecha[k] = (piezasPorFecha[k] || 0) + (v.cantidad || 0);
-  });
-  var hoyCal = new Date();
-  var ultimos6 = [];
-  var maxPiezasDia = 1;
-  for (var i = 5; i >= 0; i--) {
-    var d = new Date(hoyCal);
-    d.setDate(hoyCal.getDate() - i);
-    var k = claveDiaLocal(d);
-    var cant = piezasPorFecha[k] || 0;
-    if (cant > maxPiezasDia) maxPiezasDia = cant;
-    ultimos6.push({ etiqueta: d.getDate() + '/' + (d.getMonth() + 1), cant: cant });
-  }
-  ultimos6.forEach(function(item) {
-    var heightPorcentaje = (item.cant / maxPiezasDia) * 100;
-    contenedorTendencia.innerHTML += `
-      <div class="columna-tendencia">
-        <span style="font-size:0.75rem; color:var(--azul-ios); font-weight:bold; margin-bottom:2px;">${item.cant}</span>
-        <div class="barra-vertical" style="height: ${heightPorcentaje}%;"></div>
-        <span class="etiqueta-tiempo">${item.etiqueta}</span>
-      </div>`;
-  });
-
-  let totalMangas = stats.mangaCorta + stats.mangaLarga || 1;
-  document.getElementById('stat-corta').innerText = stats.mangaCorta;
-  document.getElementById('stat-larga').innerText = stats.mangaLarga;
-  document.getElementById('barra-corta').style.width = `${(stats.mangaCorta / totalMangas) * 100}%`;
-  document.getElementById('barra-larga').style.width = `${(stats.mangaLarga / totalMangas) * 100}%`;
-  let totalEstilo = stats.lisa + stats.combinada || 1;
-  document.getElementById('stat-lisa').innerText = stats.lisa;
-  document.getElementById('stat-combinada').innerText = stats.combinada;
-  document.getElementById('barra-lisa').style.width = `${(stats.lisa / totalEstilo) * 100}%`;
-  document.getElementById('barra-combinada').style.width = `${(stats.combinada / totalEstilo) * 100}%`;
-  const contenedorTallas = document.getElementById('grafica-tallas');
-  contenedorTallas.innerHTML = '';
-  let maxTalla = Math.max.apply(null, Object.values(stats.tallas));
-  if (maxTalla === 0) maxTalla = 1;
-  for (let t in stats.tallas) {
-    if (stats.tallas[t] > 0) {
-      let porcentaje = (stats.tallas[t] / maxTalla) * 100;
-      contenedorTallas.innerHTML += `
-        <div class="barra-talla-fila">
-          <span class="etiqueta-talla">${t}</span>
-          <div class="contenedor-barra-talla">
-            <div class="relleno-talla" style="width: ${porcentaje}%;"></div>
-            <span class="numero-talla">${stats.tallas[t]} pzs</span>
-          </div>
-        </div>`;
-    }
-  }
+  var numVentas = ventasFiltradas.length;
+  var masVendido = Object.keys(porProducto).sort(function(a, b) { return porProducto[b] - porProducto[a]; })[0];
+  var tallaMasVendida = Object.keys(porTalla).sort(function(a, b) { return porTalla[b] - porTalla[a]; })[0];
+  function poner(id, texto) { var el = document.getElementById(id); if (el) el.innerText = texto; }
+  poner('kpi-ventas', '$' + totalDinero.toFixed(2));
+  poner('kpi-num-ventas', numVentas);
+  poner('kpi-ticket', numVentas > 0 ? '$' + (totalDinero / numVentas).toFixed(2) : '$0');
+  poner('kpi-piezas', totalPiezas);
+  poner('kpi-mas-vendido', masVendido || 'Sin datos');
+  poner('kpi-mas-vendido-detalle', masVendido ? porProducto[masVendido] + ' piezas en el periodo' : '');
+  poner('kpi-talla', tallaMasVendida || '—');
+  poner('kpi-talla-detalle', tallaMasVendida ? porTalla[tallaMasVendida] + ' piezas en el periodo' : '');
+  poner('kpi-efectivo', '$' + efectivo.toFixed(2));
+  poner('kpi-transferencia', '$' + transferenciaTarjeta.toFixed(2));
 }
 
 // ================= NAVEGACIÓN =================

@@ -90,3 +90,11 @@ header h1 { font-size: 1.5rem; font-weight: 700; }
 .barra-inferior { position: fixed; bottom: 0; width: 100%; background: var(--blanco); display: flex; border-top: 1px solid #d1d1d6; padding-bottom: env(safe-area-inset-bottom); z-index: 50; }
 .btn-nav { flex: 1; background: none; border: none; padding: 15px 2px; font-size: 0.95rem; font-weight: bold; color: var(--gris); cursor: pointer; min-height: 56px; }
 .btn-nav.activo { color: var(--azul-ios); border-top: 3px solid var(--azul-ios); }
+
+/* KPIs generales — Estado del negocio */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.kpi-card { background: var(--blanco); border-radius: 16px; padding: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+.kpi-card small { display: block; color: var(--gris); font-size: 0.85rem; margin-bottom: 6px; }
+.kpi-card b { display: block; font-size: 1.6rem; line-height: 1.15; }
+.kpi-card b.kpi-texto { font-size: 1.1rem; }
+.kpi-card span { display: block; color: var(--gris); font-size: 0.85rem; margin-top: 4px; }
