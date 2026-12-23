@@ -15,7 +15,7 @@ from .serializers import ClientPriceSerializer, SaleSerializer, SyncSaleSerializ
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health(request):
-    return Response({"ok": True, "time": timezone.now()})
+    return Response({"ok": True})
 
 
 class SaleViewSet(viewsets.ModelViewSet):
@@ -82,9 +82,15 @@ def sync_sales(request):
     if not isinstance(sales, list):
         return Response({"detail": "sales debe ser una lista"},
                         status=status.HTTP_400_BAD_REQUEST)
+    if len(sales) > 1000:
+        return Response({"detail": "maximo 1000 ventas por envio"},
+                        status=status.HTTP_400_BAD_REQUEST)
 
     accepted, conflicts, errors = [], [], []
     for item in sales:
+        if not isinstance(item, dict):
+            errors.append({"client_uuid": None, "errors": "cada venta debe ser un objeto"})
+            continue
         ser = SyncSaleSerializer(data={**item, "device_id": device_id or item.get("device_id")})
         if not ser.is_valid():
             errors.append({"client_uuid": item.get("client_uuid"), "errors": ser.errors})
