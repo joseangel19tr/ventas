@@ -180,15 +180,15 @@
         </div>
 
         <div style="border-top: 1px solid #eee; margin-top: 14px; padding-top: 14px;">
-          <label for="input-sync-url" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Mini backend Django (respaldo y actualización):</label>
-          <input type="url" id="input-sync-url" class="select-filtro ancho" placeholder="URL del backend, ej. https://tu-backend.onrender.com" style="margin-bottom: 10px;">
-          <label for="input-sync-token" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Token del backend:</label>
-          <input type="password" id="input-sync-token" class="select-filtro ancho" placeholder="Token del backend" autocomplete="off" style="margin-bottom: 10px;">
+          <label for="input-sync-url" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Base de datos:</label>
+          <input type="url" id="input-sync-url" class="select-filtro ancho" placeholder="Pega aquí la dirección" style="margin-bottom: 10px;">
+          <label for="input-sync-token" style="font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 6px;">Código:</label>
+          <input type="password" id="input-sync-token" class="select-filtro ancho" placeholder="Pega aquí el código" autocomplete="off" style="margin-bottom: 10px;">
           <div class="fila-botones" style="margin-bottom: 0;">
             <button class="btn-secundario" onclick="guardarSyncUrl()">Guardar</button>
-            <button class="btn-secundario" onclick="void sincronizarAhora(true)">Subir y actualizar ahora</button>
+            <button class="btn-secundario" onclick="void sincronizarAhora(true)">Actualizar</button>
           </div>
-          <p class="ayuda" id="texto-nube-estado" style="margin-top: 8px;">Sin backend configurado (trabajando solo en este teléfono).</p>
+          <p class="ayuda" id="texto-nube-estado" style="margin-top: 8px;">Guardado solo en este teléfono.</p>
           <p class="ayuda">Sin internet vendes igual: todo se guarda en el teléfono. Al volver la red, sube lo pendiente y baja cambios solo. Cerrar día genera el .txt y conserva el historial.</p>
         </div>
       </div>
@@ -218,12 +218,12 @@
         <div class="kpi-card"><small>Manga y estilo</small><b id="kpi-manga-estilo" class="kpi-texto">Sin datos</b><span id="kpi-manga-estilo-detalle"></span></div>
       </div>
       <div class="dashboard-bloque"><h2>Este día de venta contra el anterior</h2><div id="dash-comparacion"></div></div>
-      <div class="dashboard-bloque"><h2>En palabras</h2><p id="dash-en-palabras">Sin datos todavía.</p></div>
-      <div class="dashboard-bloque"><h2>Tendencia</h2><p class="ayuda">Últimos días de venta, por fecha</p><div id="dash-tendencia"></div></div>
+      <div class="dashboard-bloque"><h2>Ventas por día</h2><p class="ayuda">Últimos días de venta, por fecha</p><div id="dash-tendencia"></div></div>
+      <div class="dashboard-bloque"><h2>Cómo pagan</h2><div id="dash-dona" class="dash-dona-wrap"></div></div>
       <div class="dashboard-bloque"><h2>Próximo día de venta</h2><p id="dash-pronostico">Todavía no hay suficiente historial.</p></div>
-      <div class="dashboard-bloque"><h2>Qué llevar la próxima</h2><div id="dash-que-llevar"></div></div>
-      <button class="btn-secundario ancho" onclick="void sincronizarAhora(true)">Subir y actualizar ahora</button>
-      <p class="ayuda centro" id="texto-sync-analitica">Las ventas se guardan en el teléfono y se suben al mini backend cuando hay red.</p>
+      <div class="dashboard-bloque"><h2>Lo que más se vende</h2><div id="dash-que-llevar"></div></div>
+      <button class="btn-secundario ancho" onclick="void sincronizarAhora(true)">Actualizar</button>
+      <p class="ayuda centro" id="texto-sync-analitica">Guardado en este teléfono.</p>
     </div>
   </div>
 

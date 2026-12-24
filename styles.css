@@ -106,3 +106,20 @@ header h1 { font-size: 1.5rem; font-weight: 700; }
 .dash-fila { display: flex; justify-content: space-between; font-size: 0.9rem; margin-top: 8px; }
 .dash-barra { height: 10px; background: #eee; border-radius: 6px; overflow: hidden; margin: 4px 0 8px; }
 .dash-relleno { height: 100%; background: var(--verde); }
+
+/* Dashboard visual tipo Power BI / Square: tarjetas, columnas y dona */
+#pantalla-corte .contenedor-principal { background: #f6f7f9; border-radius: 18px; padding: 14px; }
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kpi-card { background: #fff; border: 1px solid #e8eaed; border-radius: 16px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.kpi-card small { color: #6b7280; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.kpi-card b { display: block; font-size: 1.45rem; margin: 4px 0; }
+.kpi-card span { font-size: .85rem; color: #374151; }
+.dashboard-bloque { box-shadow: 0 1px 3px rgba(0,0,0,.05); border-color: #e8eaed; }
+.dash-columnas { display: flex; align-items: flex-end; gap: 8px; height: 170px; padding-top: 8px; }
+.dash-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.dash-col-monto { font-size: .68rem; font-weight: 700; margin-bottom: 4px; white-space: nowrap; }
+.dash-col-barra { width: 100%; max-width: 34px; background: var(--verde); border-radius: 8px 8px 0 0; }
+.dash-col-fecha { font-size: .68rem; color: #6b7280; margin-top: 5px; }
+.dash-dona-wrap { display: flex; align-items: center; gap: 16px; }
+.dash-dona { width: 110px; height: 110px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
+.dash-dona span { background: #fff; width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; }

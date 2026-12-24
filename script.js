@@ -208,13 +208,13 @@ function actualizarIndicadorSync() {
   var elNube = document.getElementById('texto-nube-estado');
   if (elNube) {
     if (!syncUrl) {
-      elNube.innerText = 'Sin backend configurado (trabajando solo en este teléfono).';
+      elNube.innerText = 'Guardado solo en este teléfono.';
     } else if (subiendoNube) {
-      elNube.innerText = 'Sincronizando con el mini backend...';
+      elNube.innerText = 'Actualizando...';
     } else {
       elNube.innerText = pendientesNube === 0
-        ? 'Mini backend al día (0 pendientes)' + (ultimaSync ? ' · Última vez: ' + new Date(ultimaSync).toLocaleString('es-MX') : '') + '.'
-        : 'Pendientes por subir al mini backend: ' + pendientesNube;
+        ? 'Todo actualizado' + (ultimaSync ? ' · Última vez: ' + new Date(ultimaSync).toLocaleString('es-MX') : '') + '.'
+        : 'Pendientes por actualizar: ' + pendientesNube;
     }
   }
 }
@@ -242,7 +242,7 @@ function guardarSyncUrl() {
   syncToken = (inputToken ? inputToken.value : '').trim();
   guardarLocalStorage();
   actualizarIndicadorSync();
-  mostrarToast(syncUrl ? 'Backend guardado. Sincronizando...' : 'Backend eliminado (modo solo teléfono).', false);
+  mostrarToast(syncUrl ? 'Guardado. Actualizando...' : 'Guardado solo en este teléfono.', false);
   if (syncUrl && navigator.onLine) void sincronizarAhora(true);
 }
 function ventaParaBackend(v) {
@@ -289,7 +289,7 @@ async function sincronizarAhora(manual) {
   // sincronizado lo que el servidor confirma en "accepted". Si no hay
   // red o backend, todo se queda guardado en el teléfono, pendiente.
   if (!backendBase() || !syncToken) {
-    if (manual) mostrarToast('Primero guarda la URL y el token del mini backend en Historial.', false);
+    if (manual) mostrarToast('Primero guarda la base de datos y el código en Historial.', false);
     return;
   }
   if (navigator.onLine === false) {
@@ -347,7 +347,7 @@ async function sincronizarAhora(manual) {
     mostrarListaVentas(); mostrarHistorial(); generarAnaliticas();
     if (manual) mostrarToast('Listo. Subidas ' + subidas + ', actualizadas ' + bajadas + '.', false);
   } catch (e) {
-    if (manual) mostrarToast('No se pudo sincronizar. Revisa URL, token o conexión. Nada se borró.', false);
+    if (manual) mostrarToast('No se pudo actualizar. Revisa la base de datos, el código o tu conexión. Nada se borró.', false);
   } finally {
     subiendoNube = false;
     actualizarIndicadorSync();
@@ -1063,18 +1063,31 @@ function generarDashboard(activas) {
   var ultimas = jornadas.slice(-8);
   var maxTotal = Math.max.apply(null, ultimas.map(function(k) { return resumenVentas(porJornada[k]).total; }).concat([1]));
   elTendencia.innerHTML = '';
+  var columnas = document.createElement('div'); columnas.className = 'dash-columnas';
   ultimas.forEach(function(k) {
     var r = resumenVentas(porJornada[k]);
-    var fila = document.createElement('div'); fila.className = 'dash-fila';
-    var f = document.createElement('span'); f.textContent = k;
-    var m = document.createElement('b'); m.textContent = dinero(r.total);
-    fila.appendChild(f); fila.appendChild(m);
-    var barra = document.createElement('div'); barra.className = 'dash-barra';
-    var relleno = document.createElement('div'); relleno.className = 'dash-relleno';
-    relleno.style.width = Math.round(r.total * 100 / maxTotal) + '%';
-    barra.appendChild(relleno);
-    elTendencia.appendChild(fila); elTendencia.appendChild(barra);
+    var col = document.createElement('div'); col.className = 'dash-col';
+    var monto = document.createElement('span'); monto.className = 'dash-col-monto'; monto.textContent = dinero(r.total);
+    var barra = document.createElement('div'); barra.className = 'dash-col-barra';
+    barra.style.height = Math.max(6, Math.round(r.total * 100 / maxTotal)) + '%';
+    var fecha = document.createElement('span'); fecha.className = 'dash-col-fecha'; fecha.textContent = k.slice(5);
+    col.appendChild(monto); col.appendChild(barra); col.appendChild(fecha);
+    columnas.appendChild(col);
   });
+  elTendencia.appendChild(columnas);
+  var elDona = document.getElementById('dash-dona');
+  if (elDona) {
+    var pctEfectivo = ult.efectivoPct || 0;
+    elDona.innerHTML = '';
+    var dona = document.createElement('div'); dona.className = 'dash-dona';
+    dona.style.background = 'conic-gradient(var(--verde) 0 ' + pctEfectivo + '%, #d9d9d9 ' + pctEfectivo + '% 100%)';
+    var centro = document.createElement('span'); centro.textContent = pctEfectivo + '%';
+    dona.appendChild(centro);
+    var leyenda = document.createElement('div');
+    leyenda.innerHTML = '<p><b>Efectivo</b> ' + pctEfectivo + '% · ' + dinero(ult.efectivo) + '</p>' +
+      '<p><b>Transferencia / tarjeta</b> ' + (ult.otrosPct || 0) + '% · ' + dinero(ult.otros) + '</p>';
+    elDona.appendChild(dona); elDona.appendChild(leyenda);
+  }
   if (resumenes.length < 4) {
     elPronostico.textContent = 'Todavía no hay suficiente historial: con 4 días de venta se estima el próximo. Van ' + resumenes.length + '.';
   } else {
@@ -1192,10 +1205,10 @@ function generarAnaliticasBase() {
   poner('kpi-manga-estilo-detalle', actual.piezas ? 'Lisa ' + actual.lisaPct + '% · Combinada ' + actual.combinadaPct + '%' : '');
   var pendientes = historialVentas.filter(function(v) { return v.syncStatus !== 'sincronizado'; }).length;
   poner('texto-sync-analitica', !backendBase()
-    ? 'Guardado en este teléfono. Configura el mini backend en Historial para respaldar.'
+    ? 'Guardado en este teléfono.'
     : pendientes
       ? pendientes + ' ventas pendientes por subir. Se suben solas cuando haya red, o toca el botón.'
-      : 'Mini backend al día' + (ultimaSync ? ' · Última vez: ' + new Date(ultimaSync).toLocaleString('es-MX') : '') + '.');
+      : 'Todo actualizado' + (ultimaSync ? ' · Última vez: ' + new Date(ultimaSync).toLocaleString('es-MX') : '') + '.');
 }
 
 // ================= NAVEGACIÓN =================
