@@ -1029,6 +1029,14 @@ function generarDashboard(activas) {
     elPalabras.textContent = frase;
   }
 
+  var elResumen = document.getElementById('dash-resumen-total');
+  if (elResumen) {
+    elResumen.textContent = dinero(ult.total);
+    document.getElementById('dash-resumen-titulo').textContent = 'Ventas del ' + jornadas[jornadas.length - 1];
+    document.getElementById('dash-resumen-detalle').textContent = prev
+      ? textoComparacion(ult.total, prev.total, 'dinero', 'vs día anterior')
+      : 'Primer día de venta registrado';
+  }
   var elComp = document.getElementById('dash-comparacion');
   if (elComp) {
     elComp.innerHTML = '';

@@ -123,3 +123,53 @@ header h1 { font-size: 1.5rem; font-weight: 700; }
 .dash-dona-wrap { display: flex; align-items: center; gap: 16px; }
 .dash-dona { width: 110px; height: 110px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
 .dash-dona span { background: #fff; width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+
+/* Rediseno visible Analitica */
+#pantalla-corte header { background: linear-gradient(135deg, #14532d, #16a34a); color: #fff; border-radius: 0 0 22px 22px; padding: 20px 16px; }
+#pantalla-corte header h1 { color: #fff; }
+.selector-tiempo { display: flex; background: #e5e7eb; border-radius: 999px; padding: 4px; gap: 4px; }
+.btn-tiempo { flex: 1; border: 0; background: transparent; border-radius: 999px; padding: 10px; font-weight: 700; }
+.btn-tiempo.activo { background: #14532d; color: #fff; }
+.dash-resumen { background: linear-gradient(135deg, #111827, #14532d); color: #fff; border-radius: 20px; padding: 20px; margin: 14px 0; }
+.dash-resumen small { text-transform: uppercase; letter-spacing: .06em; opacity: .8; }
+.dash-resumen b { display: block; font-size: 2.4rem; line-height: 1.1; margin: 6px 0; }
+.dash-resumen span { font-weight: 700; color: #bbf7d0; }
+.kpi-card { border-top: 5px solid #16a34a; }
+.kpi-card:nth-child(2) { border-top-color: #2563eb; }
+.kpi-card:nth-child(3) { border-top-color: #f59e0b; }
+.kpi-card:nth-child(4) { border-top-color: #9333ea; }
+.kpi-card:nth-child(5) { border-top-color: #db2777; }
+.kpi-card:nth-child(6) { border-top-color: #0891b2; }
+.kpi-card:nth-child(7) { border-top-color: #65a30d; }
+.kpi-card:nth-child(8) { border-top-color: #ea580c; }
+.dashboard-bloque h2 { font-size: 1.1rem; border-left: 5px solid #16a34a; padding-left: 8px; }
+.dash-col-barra { background: linear-gradient(180deg, #22c55e, #14532d); }
+
+/* Rediseno total app: referencia Odoo POS (56k estrellas GitHub),
+   OpenSourcePOS (4.5k) y Square. Botones grandes, tarjetas y barra
+   inferior clara para vender rapido en tianguis. */
+:root { --fondo:#eef1f5; --texto:#111827; --gris:#6b7280; --azul-ios:#14532d; --azul-claro:#dcfce7; --verde:#16a34a; }
+body { background:#eef1f5; }
+header { background:linear-gradient(135deg,#111827,#14532d); color:#fff; text-align:left; border-radius:0 0 24px 24px; padding:22px 20px; margin-bottom:16px; }
+header h1 { color:#fff; font-size:1.65rem; }
+.subtitulo { color:#bbf7d0; }
+.contenedor-principal { max-width:620px; padding:0 14px; }
+.seccion, .panel-analitico, .tarjeta-venta, .caja-actual-resumen { background:#fff; border:1px solid #e5e7eb; border-radius:18px; padding:16px; box-shadow:0 2px 8px rgba(17,24,39,.06); }
+.seccion { margin-bottom:14px; }
+.seccion label, .etiqueta-grupo { font-size:1rem; text-transform:uppercase; letter-spacing:.04em; color:#374151; }
+.input-gigante, .select-filtro, .input-precio-contenedor, .control-cantidad { border:2px solid #d1d5db; border-radius:14px; background:#f9fafb; }
+.input-gigante:focus { border-color:#16a34a; background:#fff; }
+.btn-opcion { border:2px solid #d1d5db; border-radius:14px; min-height:60px; background:#fff; }
+.btn-opcion.seleccionado { background:#14532d; border-color:#14532d; color:#fff; }
+.btn-preset { background:#111827; border-color:#111827; color:#fff; border-radius:14px; min-height:58px; }
+.btn-cant { background:#dcfce7; color:#14532d; border-radius:12px; }
+.btn-vender { background:linear-gradient(135deg,#16a34a,#14532d); border-radius:18px; min-height:72px; font-size:1.5rem; box-shadow:0 8px 20px rgba(22,163,74,.35); }
+.btn-secundario { border-color:#14532d; color:#14532d; border-radius:14px; min-height:52px; background:#fff; }
+.btn-corte { background:#111827; border-radius:14px; }
+.tarjeta-venta { border-left:6px solid #16a34a; }
+.venta-total { color:#14532d; font-size:1.35rem; }
+.barra-inferior { background:#111827; border-top:0; box-shadow:0 -4px 18px rgba(0,0,0,.2); }
+.btn-nav { color:#d1d5db; min-height:64px; font-size:1rem; }
+.btn-nav.activo { color:#fff; border-top:4px solid #22c55e; background:#14532d; }
+.tarjeta-flotante { border-radius:22px; background:#fff; }
+.toast { background:#111827; border-radius:16px; }
